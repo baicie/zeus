@@ -12,7 +12,7 @@ import { fileURLToPath } from 'node:url'
 import pico from 'picocolors'
 import esbuild from 'rollup-plugin-esbuild'
 import polyfillNode from 'rollup-plugin-polyfill-node'
-import { entries } from './scripts/aliases.js'
+import { entries } from './scripts/aliases.ts'
 
 /**
  * @template T
