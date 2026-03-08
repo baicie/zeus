@@ -1,10 +1,13 @@
 // packages/web-components/src/adapter/index.ts
 
-import type { ComponentFunction, Store } from '@zeus-js/runtime-core'
-import type { defineStore } from '@zeus-js/runtime-core'
-import { provideStore, render } from '@zeus-js/runtime-core'
+import type { ComponentFunction } from '@zeus-js/runtime-core'
+import type { Store } from '@zeus-js/store'
+import { createContext, provide, render } from '@zeus-js/runtime-core'
 import { extend } from '@zeus-js/shared'
 import { registerComponent } from '../registry'
+
+// Store Context
+const StoreContext = createContext<Store<any> | undefined>(undefined)
 
 export interface WebComponentOptions<P = any> {
   // 是否使用 Shadow DOM，默认 false（Light DOM，直接渲染到自定义元素内部）
@@ -146,7 +149,8 @@ export function createWebComponentAdapter<P = any>(
 
       // 如果获取到了 store，提供给后代
       if (currentStore) {
-        this._cleanupStore = provideStore(currentStore)
+        // 使用 provide 函数提供 store 到 context
+        provide(currentStore, StoreContext.id)
       }
     }
 
@@ -198,7 +202,7 @@ export function adaptToWebComponent<P = any>(
 export function createStoreWebComponent<P extends object>(
   tagName: string,
   component: ComponentFunction<P>,
-  storeDefinition: ReturnType<typeof defineStore>,
+  storeDefinition: () => Store<any>,
   options?: Omit<WebComponentOptions<P>, 'store' | 'storeGetter'>,
 ): typeof HTMLElement {
   return adaptToWebComponent(
