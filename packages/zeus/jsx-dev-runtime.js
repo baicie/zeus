@@ -1,3 +1,1 @@
-'use strict'
-
-module.exports = require('./dist/jsx-dev-runtime.cjs.js')
+export { Fragment, jsx, jsxs, jsxDEV } from '@zeus-js/runtime-dom'
