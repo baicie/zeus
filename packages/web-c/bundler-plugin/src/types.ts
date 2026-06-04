@@ -3,10 +3,18 @@ import type {
   AnalyzerDiagnostic,
   ComponentManifest,
 } from '@zeus-js/component-analyzer'
-import type { OutputBundle, PluginContext, ExternalOption } from 'rollup'
 
 export type MaybePromise<T> = T | Promise<T>
-export type RollupExternalOption = ExternalOption
+
+export type RollupExternalOption =
+  | string
+  | RegExp
+  | Array<string | RegExp>
+  | ((
+      source: string,
+      importer: string | undefined,
+      isResolved: boolean,
+    ) => boolean)
 
 export type RootOption = string | (() => string)
 
@@ -56,15 +64,17 @@ export interface ZeusBuildContext {
 
   outputs: ZeusOutputRegistry
 
-  emitFile: PluginContext['emitFile']
-  warn: PluginContext['warn']
-  error: PluginContext['error']
-  addWatchFile: PluginContext['addWatchFile']
+  emitFile: (file: unknown) => string | void
+  warn: (message: string | Error) => void
+  error: (message: string | Error) => never
+  addWatchFile: (id: string) => void
 
   meta: {
     watchMode: boolean
   }
 }
+
+export type ZeusOutputBundle = Record<string, unknown>
 
 // ---------------------------------------------------------------------------
 // Output registry
@@ -133,11 +143,14 @@ export interface ZeusComponentPlugin {
 
   generateBundle?(
     ctx: ZeusBuildContext,
-    bundle: OutputBundle,
+    bundle: ZeusOutputBundle,
   ): MaybePromise<ZeusOutputFile[] | void>
 
   /**
-   * Vite adapter can use this to auto externalize framework deps.
+   * Framework dependencies that bundler config helpers should externalize.
+   *
+   * Used by the Vite adapter, defineZeusRollupConfig(), and
+   * defineZeusRolldownConfig().
    */
   external?: string[]
 }
@@ -166,6 +179,17 @@ export interface ZeusBundlerPluginOptions {
   }
 
   /**
+   * Zeus JSX compile transform filter.
+   *
+   * This is intentionally separate from `components`: files can be excluded
+   * from component analysis / manifest generation while still compiling JSX.
+   */
+  transform?: {
+    include?: string[]
+    exclude?: string[]
+  }
+
+  /**
    * Declaration generation mode.
    *
    * @default 'auto'
@@ -188,4 +212,22 @@ export interface ZeusBundlerPluginOptions {
    * Component-host plugins.
    */
   plugins?: ZeusComponentPlugin[]
+
+  /**
+   * Enable TypeScript transpilation via Babel preset-typescript.
+   *
+   * @default
+   * - rollup: true
+   * - rolldown: false
+   * - vite: false
+   */
+  transpile?: boolean
+
+  /**
+   * Rollup adapter only. Additional extensions to try when resolving imports.
+   * Set to `false` to disable extension resolution.
+   *
+   * @default ['.ts', '.tsx', '.mts', '.cts', '.js', '.jsx', '.mjs', '.cjs']
+   */
+  resolveExtensions?: string[] | false
 }
