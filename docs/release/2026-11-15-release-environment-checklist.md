@@ -67,9 +67,9 @@ Release 连这个都没有。也就是说：**发布路径的保护弱于预发�
 
 | 机制                  | 实现                                                                               |
 | --------------------- | ---------------------------------------------------------------------------------- |
-| 显式确认              | `if [ "${{ inputs.confirm }}" != "APPROVE" ]; then exit 1`                         |
-| 绑定运行 SHA          | `test "$GITHUB_SHA" = "${{ inputs.core_commit }}"`                                 |
-| 绑定检出              | `test "$(git rev-parse HEAD)" = "${{ inputs.core_commit }}"`                       |
+| 显式确认              | <span v-pre>`if [ "${{ inputs.confirm }}" != "APPROVE" ]; then exit 1`</span>      |
+| 绑定运行 SHA          | <span v-pre>`test "$GITHUB_SHA" = "${{ inputs.core_commit }}"`</span>              |
+| 绑定检出              | <span v-pre>`test "$(git rev-parse HEAD)" = "${{ inputs.core_commit }}"`</span>    |
 | 绑定证据              | 下载指定 `evidence_run_id` 的 cross-platform artifact，校验其 workflow 是 `ci.yml` |
 | 有效期                | `ttl_hours` 默认 48，最大 72                                                       |
 | 不可篡改              | `actions/attest-build-provenance@v2` 对三个产物做 Sigstore 证明                    |
