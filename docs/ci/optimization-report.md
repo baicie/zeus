@@ -155,7 +155,7 @@ and is correct; making it required is a repository setting, not a file.
 While working, an uncommitted image-size fix existed in the working tree
 (`admin-image.yml` plus `scripts/release/image-size-gate*.ts` and
 `scripts/size/`). It is a genuine defect — the size gate read
-`imagetools inspect --format '{{json .Manifest}}'`, which returns a descriptor
+<span v-pre>`imagetools inspect --format '{{json .Manifest}}'`</span>, which returns a descriptor
 with no `layers` array, so the computed size was always 0.0 MB and the budget
 never fired.
 

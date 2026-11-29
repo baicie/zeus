@@ -378,7 +378,7 @@ node -e 'const bytes = (m.layers || []).reduce((a, l) => a + l.size, 0) ...'
 }
 ```
 
-**它没有 `layers` 字段。** `{{json .Manifest}}` 返回的是 manifest 的
+**它没有 `layers` 字段。** <span v-pre>`{{json .Manifest}}`</span> 返回的是 manifest 的
 **descriptor**，不是 manifest 本体。因此 `(m.layers || [])` 恒为空数组，
 体积恒为 `0.0 MB`，`mb > budget` 恒为假 —— **门禁从未生效过**。
 CI 里那行 `image size: 0.0 MB (budget 120 MB)` 就是这个缺陷，

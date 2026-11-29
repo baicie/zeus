@@ -109,14 +109,14 @@ Admin 由本次 job 检出的 Core 直接构建，`coreCommit` 是字面意义�
 
 ### 2.2 `demos-pages.yml`
 
-| 修复 | 做法                                                                                                                        |
-| ---- | --------------------------------------------------------------------------------------------------------------------------- |
-| A-1  | `git init` + `git fetch --depth 1 origin <ref>` + `git checkout --detach FETCH_HEAD`，随后 `rev-parse HEAD` 记录真实 SHA    |
-| A-2  | `--ui-commit "${{ steps.pair.outputs.ui }}"`、`--core-commit "${{ steps.pair.outputs.core }}"`                              |
-| A-3  | Admin 快照新增 `uiCommit` 字段，与 Core 一起写入                                                                            |
-| A-4  | 两个脚本的 `--core-commit` / `--ui-commit` 改为必填并校验 40 位小写 hex                                                     |
-| A-5  | `Write the demo pairing manifest` → `Verify the demo pairing`（`--verify --reproducible`）→ 才 `Upload the site`            |
-| A-6  | `publish` 增加 `if: github.event_name == 'push' \|\| inputs.publish == true`，`workflow_dispatch` 的 `publish` 默认 `false` |
+| 修复 | 做法                                                                                                                                 |
+| ---- | ------------------------------------------------------------------------------------------------------------------------------------ |
+| A-1  | `git init` + `git fetch --depth 1 origin <ref>` + `git checkout --detach FETCH_HEAD`，随后 `rev-parse HEAD` 记录真实 SHA             |
+| A-2  | <span v-pre>`--ui-commit "${{ steps.pair.outputs.ui }}"`</span>、<span v-pre>`--core-commit "${{ steps.pair.outputs.core }}"`</span> |
+| A-3  | Admin 快照新增 `uiCommit` 字段，与 Core 一起写入                                                                                     |
+| A-4  | 两个脚本的 `--core-commit` / `--ui-commit` 改为必填并校验 40 位小写 hex                                                              |
+| A-5  | `Write the demo pairing manifest` → `Verify the demo pairing`（`--verify --reproducible`）→ 才 `Upload the site`                     |
+| A-6  | `publish` 增加 `if: github.event_name == 'push' \|\| inputs.publish == true`，`workflow_dispatch` 的 `publish` 默认 `false`          |
 
 额外加固：
 
