@@ -10,21 +10,37 @@
 - 四个产品分别准备隔离的测试账号、数据库卷和对象存储前缀。
 - 记录授权人、时间、目标域名和部署工具版本。
 
-## 2. 部署模板与 Stage 1
+## 2. 部署模板与入口（已迁移）
 
-统一模板位于 `deploy/host-validation/`：`compose.yml`（四服务、健康检查、
-只读根文件系统、资源上限、日志轮转）、`.env.example`、`nginx.conf`（TLS、
-HSTS、CSP、SSE）与 `README.md`。
+**本文描述的命令已不存在。** 产品部署在 2026-11-28 从本仓库迁到
+`baicie/zeus-ecosystem`（Core #426，接收方 Ecosystem #19）。此处的
+`pnpm deploy:stage1`、`pnpm deploy:stage2` 与
+`.github/workflows/host-deployment-stage2.yml` 均已删除。
 
-无副作用的 Stage 1：
+现行入口在 Ecosystem 仓库：
+
+| 旧（本仓库，已删除）         | 新（zeus-ecosystem）                                                         |
+| ---------------------------- | ---------------------------------------------------------------------------- |
+| `deploy/host-validation/`    | `infra/deployment/host-validation/`                                          |
+| `pnpm deploy:stage1`         | `pnpm deploy:local`（构建四镜像 + 本地事务）                                 |
+| `pnpm deploy:stage2`         | `pnpm deploy:approve` 然后 `pnpm deploy:production`                          |
+| `host-deployment-stage2.yml` | `product-deployment.yml`（只有 preflight 与 rehearse，**不含生产部署 job**） |
+| —                            | `pnpm deploy:recover`（从部署 Journal 恢复中断的事务）                       |
+
+生产执行现在是：
 
 ```bash
-pnpm deploy:stage1 --core-root <clean-core-main> --ui-root <clean-ui-main>
+pnpm deploy:approve --unit full-stack --layout <layout> --evidence <report> \
+  --playground <ref@sha256:…> --admin … --ai-host … --ai-workbench …
+pnpm deploy:production --plan <approved-plan.json> --plan-sha256 <hash> \
+  --layout <layout> --layout-sha256 <hash> --env-file <secrets> \
+  --confirm production
 ```
 
-Stage 2 仅保留受控入口：`.github/workflows/host-deployment-stage2.yml`，需要
-GitHub Environment 审批、`ZEUS_HOST_DEPLOY_ENABLED=true`、self-hosted
-`zeus-host` runner 与 `/etc/zeus/host-validation.env`；本轮未执行。
+生产执行只认已批准的计划：命令行上的镜像若与计划不符会被拒绝，而不是覆盖。
+
+保留本节是为了让找到这份 runbook 的人知道它过期了，而不是照着它去跑一条已经
+不存在的命令。
 
 ## 3. 候选产物
 
