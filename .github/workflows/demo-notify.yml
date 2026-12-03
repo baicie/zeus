@@ -1,0 +1,50 @@
+name: Notify Demo
+
+on:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: demo-notify-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  dispatch:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/create-github-app-token@fee1f7d63c2ff003460e3d139729b119787bc349 # v2.2.2
+        id: app-token
+        with:
+          app-id: ${{ vars.ZEUS_DEMO_DISPATCH_APP_ID }}
+          private-key: ${{ secrets.ZEUS_DEMO_DISPATCH_APP_PRIVATE_KEY }}
+          owner: baicie
+          repositories: zeus-ecosystem
+          permission-actions: write
+
+      - name: Dispatch demo deployment
+        env:
+          GH_TOKEN: ${{ steps.app-token.outputs.token }}
+          SOURCE_REPO: ${{ github.repository }}
+          SOURCE_SHA: ${{ github.sha }}
+        run: |
+          set -euo pipefail
+          for attempt in 1 2 3 4 5; do
+            if gh api \
+              --method POST \
+              repos/baicie/zeus-ecosystem/actions/workflows/demo-deploy.yml/dispatches \
+              -f ref=main \
+              -f 'inputs[units]=auto' \
+              -f "inputs[source_repo]=$SOURCE_REPO" \
+              -f "inputs[source_sha]=$SOURCE_SHA" \
+              -f 'inputs[automatic]=true'; then
+              exit 0
+            fi
+            echo "dispatch attempt $attempt failed; retrying"
+            sleep $((attempt * 5))
+          done
+          echo "::error::demo dispatch failed after five attempts"
+          exit 1
