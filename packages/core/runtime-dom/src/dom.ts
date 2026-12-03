@@ -12,14 +12,18 @@ export function marker(parent: ParentNode, index: number): Comment {
     seen++
   }
 
-  throw new Error(`[Zeus runtime] marker ${index} not found`)
+  throw new Error(
+    `[Zeus runtime] marker ${index} not found in ${parent.nodeName}`,
+  )
 }
 
 export function child(parent: ParentNode, index: number): ChildNode {
   const node = parent.childNodes.item(index)
 
   if (!node) {
-    throw new Error(`[Zeus runtime] child ${index} not found`)
+    throw new Error(
+      `[Zeus runtime] child ${index} not found in ${parent.nodeName}`,
+    )
   }
 
   return node as ChildNode
