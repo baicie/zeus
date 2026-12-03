@@ -35,6 +35,13 @@ export interface PackWorkspaceCandidateOptions {
   readonly requiredDependencies?: readonly string[]
 }
 
+interface PnpmPackResult {
+  readonly name: string
+  readonly version: string
+  readonly filename: string
+  readonly files: ReadonlyArray<{ readonly path: string }>
+}
+
 /**
  * Packs a workspace package with `pnpm pack` and validates its contents.
  *
@@ -51,14 +58,9 @@ export function packWorkspaceCandidate(
   fs.mkdirSync(archives, { recursive: true })
 
   const before = new Set(fs.readdirSync(archives))
-  const packed = JSON.parse(
+  const packed = parsePnpmPackOutput(
     run('pnpm', ['pack', '--pack-destination', archives, '--json'], directory),
-  ) as {
-    name: string
-    version: string
-    filename: string
-    files: Array<{ path: string }>
-  }
+  )
   if (packed.name !== name) {
     throw new Error(`packed ${packed.name}, expected ${name}`)
   }
@@ -102,6 +104,38 @@ export function packWorkspaceCandidate(
     file,
     sha256: sha256File(file),
   }
+}
+
+/**
+ * Extracts the JSON document from `pnpm pack --json`.
+ *
+ * pnpm still prints lifecycle banners for packages with a `prepack` script
+ * before the JSON result, so the output is not always valid JSON on its own.
+ * Scan for a `{` that parses to the end of the output instead of assuming the
+ * first byte is the document.
+ */
+export function parsePnpmPackOutput(output: string): PnpmPackResult {
+  for (
+    let index = output.indexOf('{');
+    index !== -1;
+    index = output.indexOf('{', index + 1)
+  ) {
+    try {
+      const parsed = JSON.parse(output.slice(index)) as PnpmPackResult
+      if (
+        parsed &&
+        typeof parsed.name === 'string' &&
+        typeof parsed.version === 'string' &&
+        typeof parsed.filename === 'string' &&
+        Array.isArray(parsed.files)
+      ) {
+        return parsed
+      }
+    } catch {
+      // A brace from a lifecycle banner is not the JSON result; keep looking.
+    }
+  }
+  throw new Error('pnpm pack did not print a JSON result')
 }
 
 /**
