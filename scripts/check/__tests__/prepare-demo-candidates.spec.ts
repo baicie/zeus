@@ -5,6 +5,7 @@ import path from 'node:path'
 import { afterEach, describe, expect, it } from 'vitest'
 
 import {
+  parsePnpmPackOutput,
   portableArchivePath,
   sha256File,
   validatePackedManifest,
@@ -209,5 +210,31 @@ describe('packed tarball validation', () => {
         requiredDependencies: ['@zeus-js/compiler-native'],
       }),
     ).toThrow(/missing dependency @zeus-js\/compiler-native/)
+  })
+})
+
+describe('pnpm pack output', () => {
+  it('ignores lifecycle banners printed before the JSON result', () => {
+    const result = parsePnpmPackOutput(`
+> @zeus-js/compiler-wasm@0.1.1-beta.20 prepack /workspace/packages/compiler/compiler-wasm
+> node scripts/build.mjs
+
+{
+  "name": "@zeus-js/compiler-wasm",
+  "version": "0.1.1-beta.20",
+  "filename": "/tmp/zeus-js-compiler-wasm-0.1.1-beta.20.tgz",
+  "files": [{ "path": "index.js" }]
+}
+`)
+
+    expect(result.name).toBe('@zeus-js/compiler-wasm')
+    expect(result.version).toBe('0.1.1-beta.20')
+    expect(result.filename).toBe('/tmp/zeus-js-compiler-wasm-0.1.1-beta.20.tgz')
+  })
+
+  it('rejects output without a pack result', () => {
+    expect(() => parsePnpmPackOutput('> prepack\nno result\n')).toThrow(
+      /did not print a JSON result/,
+    )
   })
 })
