@@ -1,8 +1,8 @@
 # Reactivity 上游、版权与补丁账本
 
-日期：2026-10-30。关联：[ADR-001](./ADR-001-reactivity-engine.md)、[RFC-006](../rfcs/RFC-006-reactivity-contract.md)。
+日期：2026-10-30，历史审计基线。当前同步结论见[2026-12 定向复核](./reactivity-upstream-sync-2026-12.md)。关联：[ADR-001](./ADR-001-reactivity-engine.md)、[RFC-006](../rfcs/RFC-006-reactivity-contract.md)。
 
-本账本记录 `packages/core/signal` 与 `packages/core/shared` 中派生自 Vue 的代码来源、逐文件差异分类和处理决定。账本只做对照和分级，不复制或覆盖上游源码；行为修复交给 PR-04。
+本账本记录 `packages/core/signal` 与 `packages/core/shared` 中派生自 Vue 的代码来源、逐文件差异分类和处理决定。账本只做对照和分级，不复制或覆盖上游源码。表格中的“待合并”只描述 2026-10-30 的状态，不代表当前工作树仍缺少相应修复。针对 Vue 3.5.47 的最新行为复核和已落地 patch 以 2026-12 文档为准。
 
 ## 版本锚点
 

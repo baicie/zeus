@@ -209,7 +209,7 @@ export function watch(
   if (cb && deep) {
     const baseGetter = getter
     const depth = deep === true ? Infinity : deep
-    getter = () => traverse(baseGetter(), depth)
+    getter = () => traverse(baseGetter(), isMultiSource ? depth + 1 : depth)
   }
 
   const scope = getCurrentScope()
@@ -220,9 +220,11 @@ export function watch(
     }
   }
 
+  let onceCallbackInvoked = false
   if (once && cb) {
     const _cb = cb
     cb = (...args) => {
+      onceCallbackInvoked = true
       try {
         return _cb(...args)
       } finally {
@@ -237,6 +239,7 @@ export function watch(
 
   const job = (immediateFirstRun?: boolean) => {
     if (
+      onceCallbackInvoked ||
       !(effect.flags & EffectFlags.ACTIVE) ||
       (!effect.dirty && !immediateFirstRun)
     ) {
@@ -246,6 +249,7 @@ export function watch(
       // watch(source, cb)
       const newValue = effect.run()
       if (
+        immediateFirstRun ||
         deep ||
         forceTrigger ||
         (isMultiSource
