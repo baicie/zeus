@@ -31,7 +31,7 @@ Zeus 是一个**编译器优先（compiler-first）**的 UI 框架：
    不得实现为通用 `createElement → vnode → diff → patch`。
 3. **运行时响应式是语义基础。** `createSignal` / `createMemo` / `createEffect` /
    `createRoot` / `onCleanup` / `batch` 是稳定基线；语法糖必须编译回这套语义。
-4. **`alien-signal` 是内部引擎，不是公共契约。** 不得把它的类型暴露到公共 API。
+4. **Zeus 维护一套派生自 Vue `@vue/reactivity` 的响应式引擎。** 业务和组件使用上一条的六个公共原语。上游修复按行为验证并在现有引擎中移植，保留 Zeus 的 owner、cleanup 和批处理契约。来源与取舍见 [ADR-001](docs/adr/ADR-001-reactivity-engine.md) 和[上游补丁账本](docs/adr/reactivity-upstream-ledger.md)。
 5. **Web Components 是一等目标。** `defineElement` / `<Host>` / `<Slot>` /
    Shadow DOM / Light DOM 投影 / 属性反射 / 生命周期清理都必须成立。
    - **Light DOM 投影是 Zeus 自己的语义**，不是浏览器原生 `<slot>` 行为；
@@ -45,7 +45,7 @@ Zeus 是一个**编译器优先（compiler-first）**的 UI 框架：
 7. **显式优先于聪明。** 语义复杂的短 API 不如稍长但明确的 API。
 
 > 决策冲突时按此顺序：细粒度更新 > 编译器降级 > 运行时语义稳定 >
-> API 不依赖 alien-signal > Web Components 一等 > 逐层稳定 > 正确性 > 不引入 JS 魔法。
+> 公共 API 与内部引擎解耦 > Web Components 一等 > 逐层稳定 > 正确性 > 不引入 JS 魔法。
 
 ---
 

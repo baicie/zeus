@@ -308,6 +308,61 @@ describe('watch', () => {
     expect(calls).toBe(1)
   })
 
+  test('once watcher does not re-enter when its callback writes the source', () => {
+    const source = state(0)
+    const calls: number[] = []
+
+    watch(
+      source,
+      value => {
+        calls.push(value)
+        if (value === 1) source.value = 2
+      },
+      { once: true },
+    )
+
+    source.value = 1
+    source.value = 3
+
+    expect(calls).toEqual([1])
+  })
+
+  test('numeric deep watches each source at its declared depth', () => {
+    const first = state({ direct: 0, nested: { value: 0 } })
+    const second = state({ direct: 0 })
+    const calls: Array<[number, number, number]> = []
+
+    watch(
+      [first, second],
+      () => calls.push([first.direct, second.direct, first.nested.value]),
+      { deep: 1 },
+    )
+
+    first.direct = 1
+    expect(calls).toHaveLength(1)
+
+    first.nested.value = 1
+    expect(calls).toHaveLength(1)
+
+    second.direct = 1
+    expect(calls).toHaveLength(2)
+
+    expect(calls).toEqual([
+      [1, 0, 0],
+      [1, 1, 1],
+    ])
+  })
+
+  test('immediate watch with empty multiple sources runs once', () => {
+    const calls: unknown[][] = []
+
+    watch([], (...args) => calls.push(args), { immediate: true })
+
+    expect(calls).toHaveLength(1)
+    expect(calls[0]?.[0]).toEqual([])
+    expect(calls[0]?.[1]).toEqual([])
+  })
+
   test('callback reads are not tracked by the effect that triggered it', () => {
     const source = state(0)
     const other = state(0)
