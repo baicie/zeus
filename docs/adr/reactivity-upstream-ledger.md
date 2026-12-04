@@ -10,12 +10,12 @@
 | --------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | 上游包          | `@vue/reactivity@3.5.44`、`@vue/shared@3.5.44`，经 `vue` 示例依赖间接安装在 `node_modules/.pnpm`                                                                                                                       |
 | npm integrity   | reactivity `sha512-u+QJdKeBBEADkPdevsL+6E12QlYVfBD8Zcw5qjDQKtamI6l14KyqazJMobhCKelhWN5zpyKUiEDoTyHE93cqWw==`；shared `sha512-H82XLH0DjmSOdbEwO15x3QTo1f5PWEtv237eLpYKc0mqLu+B8hnq16lFWmuBmNurkeiG3wr+oM1FhOll/YVFRg==` |
-| 上游 git commit | **待联网补齐**。两个包的 `package.json` 都没有 `gitHead`，离线环境无法解析 `vuejs/core` 的 `v3.5.44` tag                                                                                                               |
+| 上游 git commit | 2026-12-04 复核 tag 为 [`bf5f0dd877dd3c23ce85c2cbc1dd771567e84c8c`](https://github.com/vuejs/core/tree/bf5f0dd877dd3c23ce85c2cbc1dd771567e84c8c)                                                                       |
 | 上游 LICENSE    | 两个包 LICENSE 内容相同，sha256 `1bb85cc9b13b81ef41c81c51866172fc345e0503c86726a6755b796590b70175`，持有人 `Copyright (c) 2018-present, Yuxi (Evan) You`                                                               |
 | Zeus 基线       | `d8533522c74c289f69d32b04baa1c2fb7645eacb`（main）；`packages/core/signal/src` 最后一次修改在 `09e1a9c`                                                                                                                |
 | 对照物          | 上游包只有构建产物，没有 TS 源码。对照使用开发版 `dist/reactivity.cjs.js`，下文"上游位置"的行号都指这个文件                                                                                                            |
 
-派生起点版本无法从仓库历史确定：signal 源码最早出现在 2025-03 的 `packages/reactivity`，lockfile 历史里 `@vue/reactivity` 曾是 3.5.22（`6b3c353`）和 3.5.29（`8ec440c`）。因此差异按"当前 Zeus 源码 ↔ 3.5.44"记录。U-01 到 U-09 是上游有而 Zeus 缺的改动，其余是 Zeus 自己的修改。
+本表按 2026-10 的 Zeus 源码与 3.5.44 记录差异。2026-12 复核已将现行引擎追溯至 `008df779` 引入的 12 个模块，其等价源码基线见[定向复核](./reactivity-upstream-sync-2026-12.md)。U-01 到 U-09 是上游有而 Zeus 缺的改动，其余是 Zeus 自己的修改。
 
 ## 派生文件范围
 
@@ -237,6 +237,6 @@ Zeus：写入 `s` 的外层 effect 订阅了 `other`，`runs` 为 2。上游：`
 1. 每次 `@vue/reactivity` 发布 patch 或 minor 版本，且至少每季度一次，取得该版本的包（`--vue-path` 指向解包目录）并运行 `upstream-diff.mjs`。
 2. 对新增或变化的 hunk 按"分类标准"登记新的 U 编号，写明 Zeus 位置、上游位置和决定。critical bug 先写失败用例再修复。
 3. 只做最小补丁，不整体替换源码。修复后运行 signal 单测、`reactivity-audit.mjs`、`pnpm check:runtime-interop` 和 `pnpm check:release-artifacts`。
-4. 更新"版本锚点"。联网后补齐 `v3.5.44` 的上游 commit SHA。
+4. 更新版本锚点，记录本次核实的 tag 和完整 commit SHA。
 
 `upstream-diff.mjs` 不进入 CI：它依赖本地已安装的 `@vue/reactivity`（目前只是 `vue` 示例的间接依赖），而且结果需要人工分级，不能自动合并。
