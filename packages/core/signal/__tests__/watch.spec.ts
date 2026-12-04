@@ -339,8 +339,13 @@ describe('watch', () => {
     )
 
     first.direct = 1
+    expect(calls).toHaveLength(1)
+
     first.nested.value = 1
+    expect(calls).toHaveLength(1)
+
     second.direct = 1
+    expect(calls).toHaveLength(2)
 
     expect(calls).toEqual([
       [1, 0, 0],
