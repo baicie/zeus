@@ -398,5 +398,5 @@ function createSurfaceOrShowError(): void {
 
 本次 macOS 真实 sshd 回读为 `Collected`、采集时间 `2026/12/5 16:39:05`、
 1 分钟负载 `5.1`、磁盘 `/` `5%`；屏幕证据见 Terminal
-`e2e/gui/artifacts/e2e-04/screens/e2e-04-1796459945425.png`。这些修复仍只在
+`docs/acceptance/assets/genui-macos-2026-12-05.png`。这些修复仍只在
 本地分支，没有远端 PR、npm 发布或 Tag。
