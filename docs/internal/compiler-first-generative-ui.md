@@ -374,8 +374,8 @@ function createSurfaceOrShowError(): void {
 
 ### 7.9 第二轮复审修复回写（2026-12-05）
 
-本节接在上轮复审之后，基线为 UI `feat/genui-mvp@d5c0b89` 与 Terminal
-`codex/genui-wc@4490940a`。Terminal 的候选闭包已固定到
+本节接在上轮复审之后，基线为 UI `feat/genui-mvp@0cb7668` 与 Terminal
+`codex/genui-wc@44c20faf`。Terminal 的候选闭包已固定到
 `vendor/genui/ui-d5c0b89...`，验收运行 `source.dirty=false`。
 
 | 复审项                                    | 结果       | 证据                                                                                                                                                        |
