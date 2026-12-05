@@ -389,7 +389,7 @@ function createSurfaceOrShowError(): void {
 | `pnpm --filter @zeus-web/genui test` 入口 | `FIXED`    | 改为从仓库根使用 Vitest project 配置，17/17 直接通过                                                                                                        |
 | UI 包测试                                 | `VERIFIED` | 3 个文件、`17/17`                                                                                                                                           |
 | UI 浏览器矩阵                             | `VERIFIED` | Chromium/Firefox/WebKit `15/15`；UI `58fc7db` 构建产物可打包                                                                                                |
-| Terminal 定向测试                         | `VERIFIED` | 9 个文件、`73/73`，含新增请求级取消测试                                                                                                                     |
+| Terminal 定向测试                         | `VERIFIED` | 10 个文件、`74/74`，含请求级取消与合成生命周期回放                                                                                                          |
 | macOS WKWebView 资源卡                    | `PARTIAL`  | clean `4490940a` 上 `6/6`、`failures: []`；2 条既有声明缺口                                                                                                 |
 | Windows WebView2                          | `NOT_RUN`  | 本机无桌面宿主，未触发 CI                                                                                                                                   |
 | Linux WebKitGTK                           | `NOT_RUN`  | 本机无图形环境，未触发 CI                                                                                                                                   |
