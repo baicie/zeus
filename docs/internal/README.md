@@ -8,6 +8,7 @@ Zeus 内部设计文档、历史阶段材料与问题追踪。
 
 | 文档                                                                              | 说明                                                                            |
 | --------------------------------------------------------------------------------- | ------------------------------------------------------------------------------- |
+| [Compiler-first 与 Generative UI 路线](./compiler-first-generative-ui.md)         | R28–R35 跨仓边界、首个 Terminal 切片与后续启动条件。                            |
 | [Web Component 定义协议](./primitive-component.md)                                | `defineElement` / primitive component / wrapper / manifest 协议的最终收敛版本。 |
 | [Package Consolidation](./package-consolidation.md)                               | 包边界、推荐用户入口与内部包整理策略。                                          |
 | [Web Component Protocol Release Notes](./release-notes-web-component-protocol.md) | 本次 Web Component 协议收敛的发版前说明草案。                                   |
