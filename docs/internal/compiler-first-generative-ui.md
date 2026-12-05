@@ -374,9 +374,9 @@ function createSurfaceOrShowError(): void {
 
 ### 7.9 第二轮复审修复回写（2026-12-05）
 
-本节接在上轮复审之后，基线为 UI `feat/genui-mvp@58fc7db` 与 Terminal
-`codex/genui-wc@70004cf4`。Terminal 的候选闭包已固定到
-`vendor/genui/ui-58fc7db...`，验收运行 `source.dirty=false`。
+本节接在上轮复审之后，基线为 UI `feat/genui-mvp@d5c0b89` 与 Terminal
+`codex/genui-wc@4490940a`。Terminal 的候选闭包已固定到
+`vendor/genui/ui-d5c0b89...`，验收运行 `source.dirty=false`。
 
 | 复审项                                    | 结果       | 证据                                                                                                                                                        |
 | ----------------------------------------- | ---------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -390,13 +390,13 @@ function createSurfaceOrShowError(): void {
 | UI 包测试                                 | `VERIFIED` | 3 个文件、`17/17`                                                                                                                                           |
 | UI 浏览器矩阵                             | `VERIFIED` | Chromium/Firefox/WebKit `15/15`；UI `58fc7db` 构建产物可打包                                                                                                |
 | Terminal 定向测试                         | `VERIFIED` | 9 个文件、`73/73`，含新增请求级取消测试                                                                                                                     |
-| macOS WKWebView 资源卡                    | `PARTIAL`  | clean `70004cf4` 上 `6/6`、`failures: []`；2 条既有声明缺口                                                                                                 |
+| macOS WKWebView 资源卡                    | `PARTIAL`  | clean `4490940a` 上 `6/6`、`failures: []`；2 条既有声明缺口                                                                                                 |
 | Windows WebView2                          | `NOT_RUN`  | 本机无桌面宿主，未触发 CI                                                                                                                                   |
 | Linux WebKitGTK                           | `NOT_RUN`  | 本机无图形环境，未触发 CI                                                                                                                                   |
 | 真实 LLM 闭环                             | `NOT_RUN`  | 无授权端点与脱敏 trace                                                                                                                                      |
 | 真实桌面双主机切换/重连                   | `NOT_RUN`  | 本轮 macOS GUI 运行只有 1 个 sshd；owner/session generation 由单测覆盖，不外推为原生双主机验收                                                              |
 
-本次 macOS 真实 sshd 回读为 `Collected`、采集时间 `2026/12/5 16:24:40`、
-1 分钟负载 `4.67`、磁盘 `/` `5%`；屏幕证据见 Terminal
-`e2e/gui/artifacts/e2e-04/screens/e2e-04-1796459080374.png`。这些修复仍只在
+本次 macOS 真实 sshd 回读为 `Collected`、采集时间 `2026/12/5 16:39:05`、
+1 分钟负载 `5.1`、磁盘 `/` `5%`；屏幕证据见 Terminal
+`e2e/gui/artifacts/e2e-04/screens/e2e-04-1796459945425.png`。这些修复仍只在
 本地分支，没有远端 PR、npm 发布或 Tag。
