@@ -108,6 +108,8 @@
     "check:package-versions": "tsx scripts/check/check-zeus-package-versions.ts",
     "audit:prod": "pnpm audit --prod --audit-level=high --registry=https://registry.npmjs.org",
     "release:rc-notes": "tsx scripts/release/create-rc-notes.ts",
+    "rc:candidate:generate": "tsx scripts/release/rc-candidate-manifest.ts generate",
+    "rc:candidate:verify": "tsx scripts/release/rc-candidate-manifest.ts verify",
     "check:component-host-rc:fast": "pnpm build && pnpm check:runtime-interop && pnpm check:package-versions && pnpm check && pnpm test-unit",
     "check:component-host-rc": "pnpm build && pnpm check:runtime-interop && pnpm build-dts && pnpm check:package-versions && pnpm check && pnpm test-unit && pnpm check:cjs && pnpm check:exports && pnpm examples:check:all && pnpm bench:component-host && pnpm release:rc-notes",
     "example:headless": "pnpm -C examples/headless dev",
@@ -263,7 +265,7 @@
       "esbuild@>=0.27.3 <0.28.1": "0.28.2",
       "next@>=16.2.0 <=16.4.4": "16.4.5",
       "rollup": "^4.62.2",
-      "cross-spawn": "7.1.0"
+      "cross-spawn": "7.1.2"
     },
     "auditConfig": {
       "ignoreCves": [
