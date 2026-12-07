@@ -1,7 +1,7 @@
 {
   "name": "@zeus-js/component-analyzer",
   "type": "module",
-  "version": "0.2.0-rc.10",
+  "version": "0.2.0-rc.11",
   "description": "Zeus component analyzer",
   "license": "MIT",
   "repository": {
