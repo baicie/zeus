@@ -210,6 +210,34 @@ describe('checkZeusPackageVersions', () => {
 
     expect(result.ok).toBe(true)
   })
+
+  it('rejects a create-zeus template pin that did not move with the pair', () => {
+    const root = createTempRoot()
+    writePackage(root, 'packages/core/zeus/package.json', {
+      name: '@zeus-js/zeus',
+      version: '0.2.0-rc.11',
+    })
+    writePackage(
+      root,
+      'packages/create/create-zeus/templates/webc-consumer-ts/package.json',
+      {
+        name: 'template',
+        dependencies: { '@zeus-web/button': '0.2.0-rc.10' },
+      },
+    )
+    const result = checkZeusPackageVersions({
+      root,
+      fixedPackages: ['@zeus-js/zeus'],
+    })
+    expect(result.ok).toBe(false)
+    expect(result.problems).toContainEqual({
+      type: 'template-pin-mismatch',
+      packageName: '@zeus-web/button',
+      version: '0.2.0-rc.10',
+      expectedVersion: '0.2.0-rc.11',
+      file: 'packages/create/create-zeus/templates/webc-consumer-ts/package.json',
+    })
+  })
 })
 
 function createTempRoot(): string {

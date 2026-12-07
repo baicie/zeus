@@ -1,0 +1,17 @@
+{
+  "schema": "zeus.release-pairing/v1",
+  "coreVersion": "0.2.0-rc.11",
+  "uiCommit": "1af4f85398e3ca0674202c292b64d533aa08cc86",
+  "uiVersion": "0.2.0-rc.11",
+  "verifiedAt": "2026-12-07T00:00:00.000Z",
+  "firstPublish": [],
+  "note": "rc.9 stopped at a stale UI pairing record; rc.10 stopped before publish because create-zeus's webc-consumer-ts template still pinned @zeus-web/button at rc.9. Neither published a package. rc.11 moves both version lines again and moves that template pin with them; check:package-versions now rejects any template pin that drifts, so this class cannot burn another tag silently. The named UI commit is the rc.11 release branch with matching manifests and @zeus-js pins; its lockfile resolves only after this Core publish. firstPublish is empty: all fixed packages have been published before.",
+  "states": {
+    "CANDIDATE_VERIFIED": null,
+    "CORE_PUBLISHED": null,
+    "UI_PUBLISHED": null,
+    "SCAFFOLD_REGISTRY_VERIFIED": null,
+    "PAIR_ACCEPTED": null
+  },
+  "stateNote": "A state is recorded only when its evidence exists. null means \"not reached\", not \"unknown\"."
+}
