@@ -8,6 +8,10 @@ interface PackageJson {
   name?: string
   version?: string
   private?: boolean
+  dependencies?: Record<string, string>
+  devDependencies?: Record<string, string>
+  peerDependencies?: Record<string, string>
+  optionalDependencies?: Record<string, string>
 }
 
 export interface CheckZeusPackageVersionsOptions {
@@ -24,6 +28,7 @@ export interface PackageVersionProblem {
     | 'missing-from-fixed-release-group'
     | 'fixed-package-not-found'
     | 'version-mismatch'
+    | 'template-pin-mismatch'
   packageName: string
   version?: string
   expectedVersion?: string
@@ -162,6 +167,46 @@ export function checkZeusPackageVersions(
         packageName,
         expectedVersion,
       })
+    }
+  }
+
+  /*
+   * create-zeus templates pin `@zeus-web/*` directly.
+   *
+   * Measured on 0.2.0-rc.10: the version script moved every package, but
+   * `templates/webc-consumer-ts` kept `@zeus-web/button@0.2.0-rc.9`. The
+   * release had already created its tag before that check ran, so the version
+   * number was burnt. The template is part of the coupled release, so its pin
+   * must move with the pair.
+   */
+  const templatesRoot = path.join(root, 'packages/create/create-zeus/templates')
+  if (fs.existsSync(templatesRoot)) {
+    for (const entry of fs.readdirSync(templatesRoot, {
+      withFileTypes: true,
+    })) {
+      if (!entry.isDirectory()) continue
+      const file = path.join(templatesRoot, entry.name, 'package.json')
+      if (!fs.existsSync(file)) continue
+      const manifest = readJson<PackageJson>(file)
+      for (const field of [
+        'dependencies',
+        'devDependencies',
+        'peerDependencies',
+        'optionalDependencies',
+      ] as const) {
+        for (const [name, version] of Object.entries(manifest[field] ?? {})) {
+          if (!name.startsWith('@zeus-web/')) continue
+          if (version !== expectedVersion) {
+            problems.push({
+              type: 'template-pin-mismatch',
+              packageName: name,
+              version,
+              expectedVersion,
+              file: normalizePath(path.relative(root, file)),
+            })
+          }
+        }
+      }
     }
   }
 
