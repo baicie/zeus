@@ -84,3 +84,59 @@ Core rc.9 发布或提供候选 tarball feed
 
 `NO_GO`。技术工作已推进到“只差 Core rc.9 发布授权”的位置：
 其它仓库的版本号、tarball 和 Terminal 消费闭包都依赖这一个不可跳过的输入。
+
+## 7. 授权后的发布复核（2026-12-07）
+
+用户已明确授权发布。执行前三项复核，全部阻断：
+
+### 7.1 npm 认证不可用
+
+```text
+$ npm whoami --registry=https://registry.npmjs.org
+npm error code E401
+npm error 401 Unauthorized - GET https://registry.npmjs.org/-/whoami
+```
+
+`~/.npmrc` 中虽有 `//registry.npmjs.org/:_authToken`，但该 token 已被拒绝；
+`//127.0.0.1:4874/` 的本地 registry 也不在监听。没有可用发布凭据，
+`npm publish` 不能执行。
+
+### 7.2 pairing 记录与 UI 提交自相矛盾
+
+`meta/release/pairing/v0.2.0-rc.9.json` 声明：
+
+```text
+uiVersion: 0.2.0-rc.9
+uiCommit:  62f75be750d05bcccdde5fdf8ec94bc8590da4de
+```
+
+但该 commit 的 `package.json` 实际是：
+
+```text
+root version: 0.2.0-rc.8
+@zeus-js/zeus: 0.2.0-rc.8
+```
+
+当前 UI main `f3326dfa` 也是 `rc.8`。因此 pairing 记录的 `uiVersion` 与它所
+指向的 UI 提交不一致。按 ADR-RC9-002，这属于 source/version mismatch，
+不能靠发布后 read-back 修复，也不能直接覆盖同名版本。
+
+### 7.3 native 预检缺产物
+
+```text
+$ pnpm release:precheck
+Error: Command failed: pnpm check:native-binaries
+```
+
+本地 worktree 没有 8 平台 native 产物；该门禁需要 CI matrix 的构建结果。
+
+### 7.4 结论
+
+本轮**未执行** `npm publish`、Tag、dist-tag 或部署。发布需要先：
+
+1. 在具备有效 `NPM_TOKEN` 的受控环境（CI secret）执行；
+2. 修正 pairing：要么新建一个与该 UI 提交/版本一致的 Core RC 版本，要么使用
+   现有 amendment 流程，禁止手改后直接发布；
+3. 由 CI 构建并上传 native 产物后重跑 `release:precheck`。
+
+状态仍是 `NO_GO`，但阻断已从“未授权”变为“凭据与 pairing 数据不一致”。
