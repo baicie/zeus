@@ -1014,6 +1014,7 @@ async function runRehearsal(state: RehearsalState): Promise<void> {
       command: 'pnpm',
       args: ['check:package-versions'],
       timeoutMs: 10 * 60 * 1000,
+      ...(state.uiVersion ? { env: { ZEUS_UI_VERSION: state.uiVersion } } : {}),
     })
 
     await commandStep(state, {

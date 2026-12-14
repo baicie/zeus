@@ -211,6 +211,72 @@ describe('checkZeusPackageVersions', () => {
     expect(result.ok).toBe(true)
   })
 
+  it('checks the current scaffold pair without changing the tagged release pair', () => {
+    const root = createTempRoot()
+    const coreVersion = '0.2.0-rc.11'
+    const uiVersion = '0.2.0-rc.12'
+    writePackage(root, 'packages/core/zeus/package.json', {
+      name: '@zeus-js/zeus',
+      version: coreVersion,
+    })
+    writePackage(root, `meta/release/pairing/v${coreVersion}.json`, {
+      coreVersion,
+      uiVersion: coreVersion,
+      uiCommit: 'a'.repeat(40),
+    })
+    writePackage(root, 'meta/contracts/create-zeus-ui.json', {
+      coreVersion,
+      uiVersion,
+      uiCommit: 'b'.repeat(40),
+    })
+    const file =
+      'packages/create/create-zeus/templates/webc-consumer-ts/package.json'
+    const check = () =>
+      checkZeusPackageVersions({ root, fixedPackages: ['@zeus-js/zeus'] })
+    writePackage(root, file, {
+      dependencies: { '@zeus-web/button': uiVersion },
+    })
+    expect(check().problems).toEqual([])
+    writePackage(root, file, {
+      dependencies: { '@zeus-web/button': coreVersion },
+    })
+    expect(check().problems).toEqual([
+      {
+        type: 'template-pin-mismatch',
+        packageName: '@zeus-web/button',
+        version: coreVersion,
+        expectedVersion: uiVersion,
+        file,
+      },
+    ])
+  })
+
+  it('verifies a Canary against the resolved published UI and rejects a stale pin', () => {
+    const root = createTempRoot()
+    const uiVersion = '0.2.0-rc.12'
+    writePackage(root, 'packages/core/zeus/package.json', {
+      name: '@zeus-js/zeus',
+      version: '0.2.0-canary.20261208.526.1.d92b4ee7',
+    })
+    const file =
+      'packages/create/create-zeus/templates/webc-consumer-ts/package.json'
+    const options = { root, fixedPackages: ['@zeus-js/zeus'], uiVersion }
+    writePackage(root, file, {
+      dependencies: { '@zeus-web/button': uiVersion },
+    })
+    expect(checkZeusPackageVersions(options).ok).toBe(true)
+    expect(
+      checkZeusPackageVersions({ ...options, uiVersion: '0.2.0-rc.13' })
+        .problems,
+    ).toContainEqual({
+      type: 'template-pin-mismatch',
+      packageName: '@zeus-web/button',
+      version: uiVersion,
+      expectedVersion: '0.2.0-rc.13',
+      file,
+    })
+  })
+
   it('rejects a create-zeus template pin that did not move with the pair', () => {
     const root = createTempRoot()
     writePackage(root, 'packages/core/zeus/package.json', {

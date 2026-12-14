@@ -29,6 +29,7 @@ import { join } from 'node:path'
 import { afterAll, describe, expect, it, vi } from 'vitest'
 
 import {
+  checkTemplateDependencies,
   findUnpublishedTemplateDependencies,
   readPackageDependencyRequirements,
   readPublishedVersions,
@@ -98,6 +99,33 @@ describe('which dependencies a template declares', () => {
 })
 
 describe('a published pin', () => {
+  it('uses the publication registry unless the scaffold check explicitly selects another one', async () => {
+    const file = templateFile('webc-consumer-ts', {
+      '@zeus-web/button': '0.2.0-rc.12',
+    })
+    const urls: string[] = []
+    vi.stubEnv('npm_config_registry', 'https://mirror.example/')
+    vi.stubEnv('ZEUS_CREATE_REGISTRY', undefined)
+    vi.stubGlobal('fetch', async (url: URL) => {
+      urls.push(url.origin)
+      return Response.json({ versions: { '0.2.0-rc.12': {} } })
+    })
+    try {
+      await checkTemplateDependencies([file])
+      vi.stubEnv('ZEUS_CREATE_REGISTRY', 'https://candidate.example/')
+      await checkTemplateDependencies([file])
+      await checkTemplateDependencies([file], 'https://explicit.example/')
+      expect(urls).toEqual([
+        'https://registry.npmjs.org',
+        'https://candidate.example',
+        'https://explicit.example',
+      ])
+    } finally {
+      vi.unstubAllGlobals()
+      vi.unstubAllEnvs()
+    }
+  })
+
   it('is not reported when the exact version is on the registry', () => {
     const unpublished = findUnpublishedTemplateDependencies(
       [requirement('webc-consumer-ts', '@zeus-web/button', '0.2.0-rc.7')],

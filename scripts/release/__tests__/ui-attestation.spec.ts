@@ -287,23 +287,20 @@ describe('signature verification is real, not assumed', () => {
    * is reported as a skip, never as a pass, and `verifyAttestation` is never
    * given a mock that would make a forged payload look signed.
    */
-  it('verifies a real npm attestation and rejects a modified payload', async () => {
-    let body: unknown
+  it('verifies a real npm attestation and rejects a modified payload', async context => {
+    let response: Response
     try {
-      const response = await fetch(attestationUrl(PACKAGE, VERSION), {
+      response = await fetch(attestationUrl(PACKAGE, VERSION), {
         headers: { accept: 'application/json' },
         signal: AbortSignal.timeout(20_000),
       })
-      if (!response.ok) throw new Error(`HTTP ${response.status}`)
-      body = await response.json()
     } catch (error) {
-      console.warn(
-        `skipping live Sigstore check: registry unreachable (${String((error as Error).message)})`,
-      )
-      return
+      return context.skip(`npm registry unreachable: ${String(error)}`)
     }
-
-    const bundle = findSlsaBundle(body)
+    expect(response.ok, `npm registry returned HTTP ${response.status}`).toBe(
+      true,
+    )
+    const bundle = findSlsaBundle(await response.json())
     expect(
       bundle,
       'the published package must carry a SLSA v1 attestation',

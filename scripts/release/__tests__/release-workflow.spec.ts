@@ -4,6 +4,23 @@ import { resolve } from 'node:path'
 const root = resolve(import.meta.dirname, '../../..')
 
 describe('release workflows', () => {
+  it('verifies the scaffold UI checkout before applying candidate overrides and checks its pins', () => {
+    const workflow = readFileSync(
+      resolve(root, '.github/workflows/ci.yml'),
+      'utf8',
+    )
+    const job = workflow
+      .split('\n  create-zeus-candidates:')[1]!
+      .split(/\n  [\w-]+:/)[0]!
+    expect(job).toContain('--print-ui-pair')
+    expect(job).toContain('pnpm check:ui-pairing')
+    expect(job.indexOf('pnpm check:ui-pairing')).toBeLessThan(
+      job.indexOf('pnpm check:create-zeus-candidate:prepare'),
+    )
+    expect(job).toContain('--require-commit')
+    expect(job).toContain('--require-pin-match')
+  })
+
   it('keeps the shared canary channel main-only and globally serialized', () => {
     const workflow = readFileSync(
       resolve(root, '.github/workflows/release-canary.yml'),
