@@ -2,6 +2,7 @@ import fs from 'node:fs'
 import path from 'node:path'
 import { pathToFileURL } from 'node:url'
 
+import { createZeusUiVersion } from '../release/create-zeus-versions'
 import { zeusFixedPackages } from '../release.config'
 
 interface PackageJson {
@@ -16,6 +17,7 @@ interface PackageJson {
 
 export interface CheckZeusPackageVersionsOptions {
   root?: string
+  uiVersion?: string
   packageRoots?: string[]
   fixedPackages?: string[]
   rootVersionPackage?: string
@@ -181,6 +183,11 @@ export function checkZeusPackageVersions(
    */
   const templatesRoot = path.join(root, 'packages/create/create-zeus/templates')
   if (fs.existsSync(templatesRoot)) {
+    const expectedUiVersion = createZeusUiVersion({
+      root,
+      coreVersion: expectedVersion,
+      uiVersion: options.uiVersion,
+    })
     for (const entry of fs.readdirSync(templatesRoot, {
       withFileTypes: true,
     })) {
@@ -196,12 +203,12 @@ export function checkZeusPackageVersions(
       ] as const) {
         for (const [name, version] of Object.entries(manifest[field] ?? {})) {
           if (!name.startsWith('@zeus-web/')) continue
-          if (version !== expectedVersion) {
+          if (version !== expectedUiVersion) {
             problems.push({
               type: 'template-pin-mismatch',
               packageName: name,
               version,
-              expectedVersion,
+              expectedVersion: expectedUiVersion,
               file: normalizePath(path.relative(root, file)),
             })
           }
@@ -322,6 +329,7 @@ function printResult(result: CheckZeusPackageVersionsResult): void {
         break
 
       case 'version-mismatch':
+      case 'template-pin-mismatch':
         console.error(
           `  - ${problem.packageName}: ${problem.version} !== ${problem.expectedVersion} (${problem.file})`,
         )
@@ -331,7 +339,9 @@ function printResult(result: CheckZeusPackageVersionsResult): void {
 }
 
 if (import.meta.url === pathToFileURL(process.argv[1] ?? '').href) {
-  const result = checkZeusPackageVersions()
+  const result = checkZeusPackageVersions({
+    uiVersion: process.env.ZEUS_UI_VERSION,
+  })
   printResult(result)
 
   if (!result.ok) {

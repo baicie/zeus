@@ -46,7 +46,7 @@ macOS 固定的 `/var`、`/tmp`、`/etc` 到 `/private/...` 系统目录别名�
 验证命令：
 
 ```bash
-pnpm exec vitest run --project unit packages/devtools/create-zeus
+pnpm exec vitest run --project unit packages/create/create-zeus
 pnpm --filter create-zeus build
 pnpm check:create-zeus
 pnpm check:create-zeus-packed
@@ -64,8 +64,8 @@ UI RC 的 Core pin 在发布前可能尚不存在，先用 `check:create-zeus-ca
 --ui-root /path/to/zeus-ui` 打包/校验 Core tarball 并注入临时 UI checkout，再用
 `--candidates temp/create-zeus-candidate/candidates.json` 运行矩阵；release 使用
 `--require-pin-match` 拒绝陈旧的 Core/vite-plugin/UI pin。
-`check:create-zeus-registry` 要求模板精确固定同一组已发布的 Zeus
-版本，并在仓库外逐个生成五种模板，从 registry 独立安装依赖，运行类型检查、构建、
+`check:create-zeus-registry` 分别检查 Core 与 UI 的精确版本，Vite 插件使用独立版本。
+它在仓库外逐个生成六种模板，从 npm 独立安装依赖，运行类型检查、构建、
 模板测试和 dev / production 浏览器交互。计数按钮必须从 0 更新到 1、2；组件库必须
 响应 attribute 更新并保留 slot 内容。仅安装成功或包版本存在不能代替交互验收。
 

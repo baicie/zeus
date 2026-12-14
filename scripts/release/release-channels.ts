@@ -42,6 +42,7 @@ export const CANARY_PRECHECK_COMMANDS: readonly ReleaseCommand[] = [
   ['pnpm', 'lint'],
   ['pnpm', 'test-unit'],
   ['pnpm', 'check:package-versions'],
+  ['pnpm', 'check:create-zeus-versions'],
   ['pnpm', 'check:create-zeus'],
   ['pnpm', 'check:packed-consumers'],
   ['pnpm', 'check:exports'],

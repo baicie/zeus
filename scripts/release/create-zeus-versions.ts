@@ -2,14 +2,15 @@
  * Keeps create-zeus template pins aligned with the release candidate.
  *
  * `@zeus-js/*` packages (except the independently versioned vite-plugin) follow
- * the Core version. `@zeus-web/*` pins follow ZEUS_UI_VERSION when the release
- * manager supplies the paired UI candidate. `--check` is wired into precheck so
- * stale template pins cannot silently ship.
+ * the Core version. `@zeus-web/*` follows the current scaffold pair or the
+ * explicit UI candidate supplied by a release or rehearsal.
  */
 import fs from 'node:fs'
 import path from 'node:path'
 import { pathToFileURL } from 'node:url'
 import { parseArgs } from 'node:util'
+
+import semver from 'semver'
 
 const TEMPLATES = path.join('packages', 'create', 'create-zeus', 'templates')
 const VITE_PLUGIN = path.join(
@@ -26,10 +27,71 @@ export interface CreateZeusVersionOptions {
   readonly check?: boolean
 }
 
+interface CreateZeusUiPair {
+  coreVersion: string
+  uiVersion: string
+  uiCommit: string | null
+}
+
+// A replacement UI can ship after Core. Keep the scaffold's tested pair
+// separate from the immutable record of what the Core tag originally tested.
+export function readCreateZeusUiPair(
+  root: string,
+  coreVersion: string,
+): CreateZeusUiPair | undefined {
+  const contract = path.join(root, 'meta/contracts/create-zeus-ui.json')
+  const release = path.join(
+    root,
+    'meta/release/pairing',
+    `v${coreVersion}.json`,
+  )
+  for (const file of [contract, release]) {
+    if (!fs.existsSync(file)) continue
+    const pair: unknown = JSON.parse(fs.readFileSync(file, 'utf8'))
+    if (
+      !isRecord(pair) ||
+      typeof pair.coreVersion !== 'string' ||
+      semver.valid(pair.coreVersion) !== pair.coreVersion
+    ) {
+      throw new Error(`Invalid create-zeus Core version in ${file}`)
+    }
+    if (file === contract && pair.coreVersion !== coreVersion) continue
+    const bootstrap =
+      file === release && pair.bootstrap === true && pair.uiCommit === null
+    if (
+      pair.coreVersion !== coreVersion ||
+      typeof pair.uiVersion !== 'string' ||
+      semver.valid(pair.uiVersion) !== pair.uiVersion ||
+      (!bootstrap &&
+        (typeof pair.uiCommit !== 'string' ||
+          !/^[0-9a-f]{40}$/i.test(pair.uiCommit)))
+    ) {
+      throw new Error(`Invalid create-zeus UI pair in ${file}`)
+    }
+    return {
+      coreVersion,
+      uiVersion: pair.uiVersion,
+      uiCommit: bootstrap ? null : String(pair.uiCommit),
+    }
+  }
+}
+
+export function createZeusUiVersion(options: CreateZeusVersionOptions): string {
+  const version =
+    options.uiVersion ??
+    readCreateZeusUiPair(options.root, options.coreVersion)?.uiVersion ??
+    options.coreVersion
+  if (semver.valid(version) !== version) {
+    throw new Error(`Expected an exact create-zeus UI version, got ${version}`)
+  }
+  return version
+}
+
 export function syncCreateZeusVersions(
   options: CreateZeusVersionOptions,
 ): string[] {
   const templatesRoot = path.join(options.root, TEMPLATES)
+  const uiVersion = createZeusUiVersion(options)
   const vitePluginVersion = (
     JSON.parse(
       fs.readFileSync(path.join(options.root, VITE_PLUGIN), 'utf8'),
@@ -50,7 +112,7 @@ export function syncCreateZeusVersions(
         let expected: string | undefined
         if (name === '@zeus-js/vite-plugin') expected = vitePluginVersion
         else if (name.startsWith('@zeus-js/')) expected = options.coreVersion
-        else if (name.startsWith('@zeus-web/')) expected = options.uiVersion
+        else if (name.startsWith('@zeus-web/')) expected = uiVersion
         if (!expected || raw === expected) continue
         mismatches.push(
           `${path.relative(options.root, file)}: ${name} ${raw} != ${expected}`,
@@ -87,6 +149,7 @@ function main(): void {
   const { values } = parseArgs({
     options: {
       check: { type: 'boolean', default: false },
+      'print-ui-pair': { type: 'boolean', default: false },
       'core-version': { type: 'string' },
       'ui-version': { type: 'string' },
     },
@@ -106,11 +169,26 @@ function main(): void {
         version: string
       }
     ).version
-  const uiVersion = values['ui-version'] ?? process.env.ZEUS_UI_VERSION
+  if (values['print-ui-pair']) {
+    console.log(
+      JSON.stringify(
+        readCreateZeusUiPair(root, coreVersion) ?? {
+          coreVersion,
+          uiCommit: null,
+        },
+      ),
+    )
+    return
+  }
+  const uiVersion = createZeusUiVersion({
+    root,
+    coreVersion,
+    uiVersion: values['ui-version'] ?? process.env.ZEUS_UI_VERSION,
+  })
   const mismatches = syncCreateZeusVersions({
     root,
     coreVersion,
-    ...(uiVersion ? { uiVersion } : {}),
+    uiVersion,
     check: values.check === true,
   })
   if (values.check === true && mismatches.length > 0) {
@@ -119,7 +197,7 @@ function main(): void {
     return
   }
   console.log(
-    `create-zeus templates ${values.check ? 'verified' : 'updated'} for ${coreVersion}${uiVersion ? ` / UI ${uiVersion}` : ''}`,
+    `create-zeus templates ${values.check ? 'verified' : 'updated'} for ${coreVersion} / UI ${uiVersion}`,
   )
 }
 

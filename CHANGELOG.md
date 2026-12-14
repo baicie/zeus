@@ -1,5 +1,10 @@
 # Changelog
 
+## create-zeus 0.1.6 (2026-12-14)
+
+- 新增 `admin-ts` 和 `webc-consumer-ts`，共提供六种模板。
+- 模板使用 Core `0.2.0-rc.11` 和 Vite 插件 `0.0.6`。Web Components 消费示例使用已发布的 `@zeus-web/button@0.2.0-rc.12`，其依赖与 Core 版本一致。
+
 ## 0.1.1-beta.20 (2026-10-25)
 
 ### Fixes

@@ -40,7 +40,7 @@
 | `@zeus-js/signal`                           | `packages/core/signal`                               | 0.2.0-rc.11   | core     | 响应式核心，Zeus 自有 signal/effect 引擎      |
 | `@zeus-js/zeus`                             | `packages/core/zeus`                                 | 0.2.0-rc.11   | core     | 统一入口，导出所有公共 API                    |
 | `@zeus-ui/registry`                         | `packages/create/registry`                           | 0.0.1         | create   | UI 组件注册表（copyable 源码）                |
-| `create-zeus`                               | `packages/create/create-zeus`                        | 0.1.5         | create   | 项目脚手架生成器（CLI）                       |
+| `create-zeus`                               | `packages/create/create-zeus`                        | 0.1.6         | create   | 项目脚手架生成器（CLI）                       |
 | `zeus-ui`                                   | `packages/create/zeus-ui`                            | 0.0.1         | create   | CLI 工具添加 UI 组件到项目                    |
 | `@zeus-js/i18n`                             | `packages/features/i18n`                             | 0.2.0-rc.11   | features | 类型安全、响应式、ICU 国际化运行时（opt-in）  |
 | `@zeus-js/query`                            | `packages/features/query`                            | 0.2.0-rc.11   | features | @tanstack/query-core 细粒度适配器             |

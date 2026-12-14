@@ -9,14 +9,19 @@ import { scaffold } from '../src/scaffold'
 
 const repositoryRoot = fileURLToPath(new URL('../../../../', import.meta.url))
 const coreVersion = (
-  JSON.parse(readFileSync(join(repositoryRoot, 'package.json'), 'utf8')) as {
+  JSON.parse(
+    readFileSync(
+      join(repositoryRoot, 'packages/core/zeus/package.json'),
+      'utf8',
+    ),
+  ) as {
     version: string
   }
 ).version
 const vitePluginVersion = (
   JSON.parse(
     readFileSync(
-      join(repositoryRoot, 'packages/devtools/vite-plugin/package.json'),
+      join(repositoryRoot, 'packages/tooling/vite-plugin/package.json'),
       'utf8',
     ),
   ) as { version: string }

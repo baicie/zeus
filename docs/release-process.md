@@ -611,7 +611,7 @@ URL 凭据、敏感 query/JSON 字段、Bearer/Basic Authorization 和常见 npm
 完整检查按固定顺序执行，任一失败则阻止发布。除源码质量外，还包括 Rust/native
 包元数据、平台 binary、npm tarball 内容和 release worktree 不变性检查。
 
-`release.config.ts` 的 `precheck.commands` 是正式发布门禁的唯一来源，按固定顺序执行：
+`scripts/release.config.ts` 的 `precheck.commands` 定义正式发布门禁与执行顺序。
 
 ```text
 check:release-worktree --capture
@@ -622,17 +622,20 @@ check:sbom:write
 check:sbom
 check:native-packages
 check:native-binaries
+--filter @zeus-js/compiler-wasm build:wasm
 build
 check:runtime-interop
 check:cjs
 build-dts
-check:release-artifacts --require-binaries
+check:release-artifacts --require-binaries --out temp/release/tarballs.json
 api:check
+check:package-table
 check
 lint
 test-unit
 bench:compiler-native
 check:package-versions
+check:latest-tags
 examples:check:all
 check:create-zeus
 check:create-zeus-candidate
@@ -642,8 +645,9 @@ docs:build
 size:ci
 check:exports
 check:repository
+check:environment-topology
+check:release-pairing
 check:packed-consumers
-check:rc-readiness
 check:release-worktree --verify
 ```
 
@@ -658,12 +662,30 @@ check:release-worktree --verify
 这条路径，用的是 `check:create-zeus`（工作区版）与 `check:create-zeus-candidate`
 （隔离 tarball 注册表版，Windows/Linux 双平台矩阵）。
 
-`check:rc-readiness` 消费 `temp/release/rc-evidence.json`（可用
-`ZEUS_RC_EVIDENCE_FILE` 指定其他路径）。证据文件使用 `zeus.rc-evidence/v2`，
-同时记录 `commit`（Core）与 `uiCommit`（Zeus UI）：WebC Studio、Native Lab 与
-Admin 必须绑定 Core commit，AI Workbench 必须绑定 UI commit。Linux/Windows 验证和
-发布审批绑定 Core commit。缺失证据显示为 `not_run`，格式错误或过期证据显示为
-`fail`。发布前仍需满足真实的跨平台、部署和审批条件。
+**模板配对。** `@zeus-js/*` 框架包跟随 Core，`@zeus-js/vite-plugin` 使用独立版本，
+`@zeus-web/*` 跟随 UI。各组内必须锁定精确版本。若 Core 发布后 UI 单独补发，
+在 `meta/contracts/create-zeus-ui.json` 中记录对应 Core 版本、
+UI 版本和完整 UI 提交 SHA，并同步模板。该文件只对指定的 Core 版本生效。
+其他版本优先使用各自的 `meta/release/pairing/v<Core 版本>.json`，缺少配对时按
+Core 同版本校验。正式发布预检仍使用标签内的原始配对记录。
+
+CI 在写入候选包覆盖之前核对 UI 提交、版本和 Core 依赖，安装时强制检查模板版本。
+模板检查默认从 npm 官方源复核，避免本机镜像尚未同步传递依赖时出现 `ETARGET`。
+如需验证指定源，`check:create-zeus`、`check:template-dependencies` 和 Canary 的 UI
+版本查询读取 `ZEUS_CREATE_REGISTRY`。全模板浏览器检查使用 `--registry` 指定源。
+
+```bash
+pnpm check:package-versions
+pnpm check:create-zeus-versions
+pnpm check:template-dependencies
+pnpm check:create-zeus
+pnpm check:create-zeus-registry --browsers chromium,firefox,webkit
+```
+
+**就绪报告。** CI 单独运行 `check:rc-readiness` 作为信息报告。它读取
+`temp/release/rc-evidence.json`（可用 `ZEUS_RC_EVIDENCE_FILE` 指定其他路径）。
+`zeus.rc-evidence/v4` 包含 Core 和 UI 提交、部署、跨平台与审批证据。
+缺失证据显示为 `not_run`，格式错误或过期证据显示为 `fail`。
 
 **部署验收不在本仓库。** 产品部署（Admin、AI Workbench、AI Host、Playground）
 的拓扑、事务、回滚、线上业务验收与镜像交付归 `baicie/zeus-ecosystem`；Core 只负责
@@ -673,7 +695,9 @@ npm 发布。原先的 `check:deployment-acceptance`、`deploy:stage1`、`deploy
 
 ### 6.2 Canary 预检（发布通道分离）
 
-Canary 使用显式的 `release:precheck --channel canary`，不再复用 RC 的完整检查表：
+Canary 从 `@zeus-web/button` 取得已发布的 UI 版本，优先取 `rc`，没有时取
+`latest`。版本改写和后续检查共享同一个 `ZEUS_UI_VERSION`。预检命令由
+`scripts/release/release-channels.ts` 定义，使用 `release:precheck --channel canary` 执行。
 
 ```text
 check:release-worktree --capture
@@ -684,6 +708,7 @@ check:sbom:write
 check:sbom
 check:native-packages
 check:native-binaries
+--filter @zeus-js/compiler-wasm build:wasm
 build
 check:runtime-interop
 check:cjs
@@ -694,12 +719,10 @@ check
 lint
 test-unit
 check:package-versions
-check:create-zeus
-check:create-zeus-candidate
 check:create-zeus-versions
+check:create-zeus
 check:packed-consumers
 check:exports
-check:repository
 check:canary-readiness
 check:release-worktree --verify
 ```

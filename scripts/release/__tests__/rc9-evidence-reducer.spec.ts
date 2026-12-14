@@ -1,4 +1,6 @@
-import { describe, expect, it } from 'vitest'
+import { execFile } from 'node:child_process'
+
+import { describe, expect, it, vi } from 'vitest'
 
 import {
   RC9_EVIDENCE_SCHEMA,
@@ -8,6 +10,8 @@ import {
   validateEvidenceRecord,
   type EvidenceRecord,
 } from '../rc9-evidence-reducer'
+
+vi.mock('node:child_process', () => ({ execFile: vi.fn() }))
 
 const SHA = '1'.repeat(40)
 
@@ -159,17 +163,16 @@ describe('registry classification never guesses', () => {
     ).toBe('UNKNOWN')
   })
 
-  it('probeRegistry keeps UNKNOWN when the command fails for a non-404 reason', async () => {
-    const results = await probeRegistry([candidate])
-    // The network may or may not be reachable in a test run; what must hold is that
-    // a non-match is never silently reported as a match.
-    for (const entry of results) {
-      expect([
-        'PUBLISHED_MATCH',
-        'PUBLISHED_MISMATCH',
-        'NOT_FOUND',
-        'UNKNOWN',
-      ]).toContain(entry.classification)
-    }
+  it.each([
+    ['ETIMEDOUT', 'UNKNOWN'],
+    ['E403 Forbidden', 'UNKNOWN'],
+    ['E404 Not Found', 'NOT_FOUND'],
+  ])('classifies npm failure %s as %s', async (message, classification) => {
+    vi.mocked(execFile).mockImplementationOnce(() => {
+      throw new Error(message)
+    })
+    expect(await probeRegistry([candidate])).toEqual([
+      { artifact: candidate, classification, detail: message },
+    ])
   })
 })

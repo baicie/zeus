@@ -16,6 +16,7 @@ import { fileURLToPath, pathToFileURL } from 'node:url'
 import {
   findUnpublishedTemplateDependencies,
   readPackageDependencyRequirements,
+  templateRegistry,
 } from './check-template-dependencies'
 import { scaffold } from '../../packages/create/create-zeus/src/scaffold'
 
@@ -83,11 +84,7 @@ export async function checkCreateZeus(): Promise<{
   const smokeRoot = mkdtempSync(path.join(os.tmpdir(), 'zeus-create-smoke-'))
   const report: Array<{ template: string; status: string; detail?: string }> =
     []
-  const registry =
-    process.env.ZEUS_CREATE_REGISTRY ??
-    process.env.npm_config_registry ??
-    process.env.NPM_CONFIG_REGISTRY ??
-    'https://registry.npmjs.org'
+  const registry = templateRegistry()
   const published = await readPublishedTemplateVersions(
     createZeusTemplates,
     registry,
