@@ -125,24 +125,39 @@ export function getTemplateVersionPolicyErrors(
       requirement =>
         `${requirement.template}: ${requirement.packageName} must pin an exact published version, got ${requirement.range}`,
     )
-  const frameworkVersions = new Set(
-    requirements
-      .filter(requirement => requirement.packageName !== '@zeus-js/vite-plugin')
-      .map(requirement => requirement.range),
-  )
-  if (frameworkVersions.size > 1) {
-    errors.push(
-      `Templates must use one Zeus framework version, got ${[...frameworkVersions].join(', ')}`,
+  for (const [scope, label] of [
+    ['@zeus-js/', 'framework'],
+    ['@zeus-web/', 'UI'],
+  ] as const) {
+    const versions = new Set(
+      requirements
+        .filter(
+          ({ packageName }) =>
+            packageName.startsWith(scope) &&
+            packageName !== '@zeus-js/vite-plugin',
+        )
+        .map(requirement => requirement.range),
     )
+    if (versions.size > 1) {
+      errors.push(
+        `Templates must use one Zeus ${label} version, got ${[...versions].join(', ')}`,
+      )
+    }
   }
   return errors
 }
 
+// Release checks ask the publication registry. A developer's package-manager
+// mirror may have the button already but still lack its transitive Core pins.
+export function templateRegistry(): string {
+  return (
+    process.env.ZEUS_CREATE_REGISTRY?.trim() || 'https://registry.npmjs.org'
+  )
+}
+
 export async function checkTemplateDependencies(
   packageFileArgs: readonly string[],
-  registry = process.env.npm_config_registry ??
-    process.env.NPM_CONFIG_REGISTRY ??
-    'https://registry.npmjs.org',
+  registry = templateRegistry(),
 ): Promise<void> {
   if (packageFileArgs.length === 0) {
     throw new Error(

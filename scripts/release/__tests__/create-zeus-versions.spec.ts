@@ -4,7 +4,10 @@ import path from 'node:path'
 
 import { afterEach, describe, expect, it } from 'vitest'
 
-import { syncCreateZeusVersions } from '../create-zeus-versions'
+import {
+  readCreateZeusUiPair,
+  syncCreateZeusVersions,
+} from '../create-zeus-versions'
 
 const roots: string[] = []
 
@@ -43,6 +46,60 @@ afterEach(() => {
 })
 
 describe('create-zeus template version sync', () => {
+  it('uses the new release pair when the scaffold contract targets an older Core', () => {
+    const root = fixture()
+    const contract = path.join(root, 'meta/contracts/create-zeus-ui.json')
+    const coreVersion = '0.2.0-rc.13'
+    const release = path.join(root, `meta/release/pairing/v${coreVersion}.json`)
+    const pair = {
+      coreVersion,
+      uiVersion: '0.2.0-rc.14',
+      uiCommit: 'a'.repeat(40),
+    }
+    fs.mkdirSync(path.dirname(contract), { recursive: true })
+    fs.mkdirSync(path.dirname(release), { recursive: true })
+    fs.writeFileSync(
+      contract,
+      JSON.stringify({
+        coreVersion: '0.2.0-rc.11',
+        uiVersion: '0.2.0-rc.12',
+        uiCommit: 'b'.repeat(40),
+      }),
+    )
+    fs.writeFileSync(release, JSON.stringify(pair))
+    expect(readCreateZeusUiPair(root, coreVersion)).toEqual(pair)
+    syncCreateZeusVersions({ root, coreVersion })
+    expect(
+      syncCreateZeusVersions({
+        root,
+        coreVersion,
+        uiVersion: pair.uiVersion,
+        check: true,
+      }),
+    ).toEqual([])
+  })
+
+  it('rejects an unpinned UI branch and a range before modifying any template', () => {
+    const root = fixture()
+    const coreVersion = '0.2.0-rc.11'
+    const file = path.join(root, 'meta/contracts/create-zeus-ui.json')
+    fs.mkdirSync(path.dirname(file), { recursive: true })
+    fs.writeFileSync(
+      file,
+      JSON.stringify({
+        coreVersion,
+        uiVersion: '0.2.0-rc.12',
+        uiCommit: 'main',
+      }),
+    )
+    expect(() => syncCreateZeusVersions({ root, coreVersion })).toThrow(
+      /Invalid create-zeus UI pair/,
+    )
+    expect(() =>
+      syncCreateZeusVersions({ root, coreVersion, uiVersion: '^0.2.0' }),
+    ).toThrow(/exact create-zeus UI version/)
+  })
+
   it('reports stale Core, vite-plugin and UI pins without mutating in check mode', () => {
     const root = fixture()
     const basic = path.join(

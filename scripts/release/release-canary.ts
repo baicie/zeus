@@ -19,6 +19,7 @@ import {
   readStagedManifests,
 } from './staged-contract'
 import { verifyCurrentMainHead } from './verify-main-head'
+import { templateRegistry } from '../check/check-template-dependencies'
 import { findWorkspacePackages } from '../shared/utils'
 
 const defaultRegistry = 'https://registry.npmjs.org'
@@ -202,6 +203,12 @@ async function main(): Promise<void> {
 
   let failure: unknown
   try {
+    // UI has no Canary train. Resolve once, before afterVersion rewrites
+    // the templates, so the child processes check the same published UI
+    // even if the registry tag moves between staging and precheck.
+    recorder.run('resolve-ui-version', 'resolve published UI version', () => {
+      process.env.ZEUS_UI_VERSION = resolvePublishedUiVersion()
+    })
     recorder.run(
       'version-packages',
       `pnpm release:version-packages ${version}`,
@@ -209,59 +216,9 @@ async function main(): Promise<void> {
         run('pnpm', ['release:version-packages', version])
       },
     )
-    /*
-     * Templates are not workspace packages, so `release:version-packages`
-     * leaves them naming the previous version.
-     *
-     * This is the defect that kept the canary red for eight consecutive main
-     * pushes. The rewrite set the group to the canary version, the precheck
-     * ran `check:create-zeus`, and `webc-consumer-ts` still pinned
-     * `@zeus-web/button@<the unreleased Core version>` — so the gate failed
-     * asking the registry for a version that could not exist yet. Nothing in
-     * the log said the pins had not been rewritten; it read as a missing
-     * publish.
-     *
-     * `syncCreateZeusVersions` already exists and already knows the rule:
-     * `@zeus-js/*` follows Core, `@zeus-web/*` follows the paired UI, and
-     * `@zeus-js/vite-plugin` keeps its own line. It was wired into precheck as
-     * `--check`, which is why the stale pin was detected, but nothing rewrote
-     * it on the canary path. Checking a derived file without regenerating it
-     * after a rewrite is a gate arguing with its own caller.
-     */
-    /*
-     * The `@zeus-web/*` half of the template pins cannot follow the canary
-     * version, because there is no canary UI.
-     *
-     * UI ships from a separate repository on its own train. The version that
-     * exists is whatever that repository last published, and the honest thing
-     * for a canary to test against is the published one: the canary asks "does
-     * the tree I am about to publish still work with the UI users have?", not
-     * "does it work with a UI that does not exist yet".
-     *
-     * `webc-consumer-ts` pins `@zeus-web/button`, and installing it is the only
-     * step in `check:create-zeus` that touches the registry. Left pointing at
-     * the unreleased Core version it asked the registry for a version that
-     * cannot exist, so the gate failed on every main push — eight in a row —
-     * with a message that reads like a missing publish.
-     *
-     * Resolved rather than hardcoded: `rc` first, then `latest`, so promoting a
-     * new UI does not require editing this file. A registry that cannot answer
-     * is a failure, not a skip.
-     */
-    const uiVersion = resolvePublishedUiVersion()
-    recorder.run(
-      'template-pins',
-      `align template pins to ${version} (UI ${uiVersion})`,
-      () => {
-        run('pnpm', [
-          'exec',
-          'tsx',
-          'scripts/release/create-zeus-versions.ts',
-          '--ui-version',
-          uiVersion,
-        ])
-      },
-    )
+    recorder.run('template-pins', 'pnpm check:create-zeus-versions', () => {
+      run('pnpm', ['check:create-zeus-versions'])
+    })
 
     recorder.run('install-lockfile', 'pnpm install --lockfile-only', () => {
       run('pnpm', ['install', '--lockfile-only'])
@@ -412,7 +369,11 @@ function assertStagedCanaryContract(version: string): void {
  */
 export function resolvePublishedUiVersion(
   query: (args: readonly string[]) => string = args => {
-    const result = spawnSync('npm', args, { encoding: 'utf8' })
+    const result = spawnSync(
+      'npm',
+      [...args, '--registry', templateRegistry()],
+      { encoding: 'utf8' },
+    )
     if (result.status !== 0) {
       throw new Error(
         `npm ${args.join(' ')} failed: ${(result.stderr ?? '').trim() || `exit ${String(result.status)}`}`,
