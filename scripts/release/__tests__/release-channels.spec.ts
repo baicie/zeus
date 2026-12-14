@@ -36,6 +36,7 @@ describe('release channels', () => {
 
     expect(commands).not.toContain('pnpm check:rc-readiness')
     expect(commands).toContain('pnpm check:canary-readiness')
+    expect(commands).toContain('pnpm check:create-zeus-versions')
     expect(commands).toContain('pnpm check:packed-consumers')
     expect(commands).toContain('pnpm check:native-binaries')
     expect(commands).toContain('pnpm check:secrets')

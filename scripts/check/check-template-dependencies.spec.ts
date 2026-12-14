@@ -45,6 +45,23 @@ describe('findUnpublishedTemplateDependencies', () => {
 })
 
 describe('template version policy', () => {
+  it('allows a paired UI release to differ from Core', () => {
+    expect(
+      getTemplateVersionPolicyErrors([
+        {
+          template: 'basic-ts',
+          packageName: '@zeus-js/zeus',
+          range: '0.2.0-rc.11',
+        },
+        {
+          template: 'webc-consumer-ts',
+          packageName: '@zeus-web/button',
+          range: '0.2.0-rc.12',
+        },
+      ]),
+    ).toEqual([])
+  })
+
   it('rejects ranges even when a published stable version satisfies them', () => {
     expect(
       getTemplateVersionPolicyErrors([
@@ -56,6 +73,26 @@ describe('template version policy', () => {
       ]),
     ).toEqual([
       'application-ts: @zeus-js/zeus must pin an exact published version, got ^0.1.0',
+    ])
+  })
+
+  it('rejects multiple UI versions and non-exact UI pins', () => {
+    expect(
+      getTemplateVersionPolicyErrors([
+        {
+          template: 'webc-consumer-ts',
+          packageName: '@zeus-web/button',
+          range: '0.2.0-rc.12',
+        },
+        {
+          template: 'admin-ts',
+          packageName: '@zeus-web/input',
+          range: '^0.2.0-rc.11',
+        },
+      ]),
+    ).toEqual([
+      'admin-ts: @zeus-web/input must pin an exact published version, got ^0.2.0-rc.11',
+      'Templates must use one Zeus UI version, got 0.2.0-rc.12, ^0.2.0-rc.11',
     ])
   })
 

@@ -208,6 +208,7 @@ jobs:
       - name: Release precheck
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          ZEUS_UI_VERSION: ${{ steps.pairing.outputs.ui-version }}
           ZEUS_CREATE_DEFER_TO_CANDIDATE: ${{ steps.pairing.outputs.bootstrap != 'true' && '1' || '' }}
         run: pnpm release:precheck
 
