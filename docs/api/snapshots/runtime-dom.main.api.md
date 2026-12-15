@@ -318,12 +318,12 @@ export declare function insertTracked(
   value: JSXValue,
   marker?: Node | null,
 ): Node[]
-
 export declare function insert(
   parent: Node,
   value: JSXValue,
   marker?: Node | null,
 ): void
+
 export declare function mountDynamic(
   parent: Node,
   marker: Node,
@@ -761,7 +761,7 @@ export interface CustomElementMount {
   dispose(): void
 }
 export interface CustomElementMountLifecycle<M extends CustomElementMount> {
-  connect(): M
+  connect(): M | undefined
   disconnect(): void
   current(): M | undefined
 }
@@ -1017,8 +1017,8 @@ export declare function event<Detail = unknown>(
   options: EventOptions,
 ): EventDefinition<Detail>
 /**
- * Persisted mount state for a lazy-loaded element.
- * Used across disconnect/reconnect cycles to avoid re-capturing
+ * Persisted mount state shared by direct and lazy elements.
+ * Used across disconnect/reconnect cycles to avoid re-parsing SSR
  * light DOM children or re-attaching shadow roots.
  */
 export interface ElementDefinitionMountState {

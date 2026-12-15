@@ -84,15 +84,19 @@ export function hydrate(
   container: Element | DocumentFragment,
   setup: (context: HydrationContext) => void,
 ): () => void {
-  return runHydration(container, setup, false)
+  return runHydration(container, context => setup(context), false)
 }
 
 function runHydration(
   container: Element | DocumentFragment,
-  setup: (context: HydrationContext) => void,
+  setup: (
+    context: HydrationContext,
+    markers: ReadonlyMap<string, Comment[]>,
+  ) => void,
   allowDuplicateMarkers: boolean,
 ): () => void {
-  const context = createHydrationContext(container, allowDuplicateMarkers)
+  const markers = indexMarkers(container)
+  const context = createHydrationContext(markers, allowDuplicateMarkers)
   const hydrationScope = scope()
 
   try {
@@ -114,7 +118,7 @@ function runHydration(
           disposeOwner(owner)
         }
       }, true)
-      runWithOwner(owner, () => setup(context))
+      runWithOwner(owner, () => setup(context, markers))
     })
   } catch (error) {
     try {
@@ -148,12 +152,27 @@ export function hydratePlan(
 
   return runHydration(
     container,
-    context => {
+    (context, markers) => {
       const missing: number[] = []
+      // A v1 plan lists module definitions, including components never called
+      // by the server. Require a real root before skipping absent definitions.
+      const hasRoot = plan.components.some(component =>
+        component.nodes.some(
+          node => node.kind === 'root' && markers.has(node.id),
+        ),
+      )
       for (const component of plan.components) {
+        if (
+          hasRoot &&
+          component.nodes.some(node => node.kind === 'root') &&
+          !component.nodes.some(node => markers.has(node.id))
+        ) {
+          continue
+        }
+
         for (const node of component.nodes) {
-          const occurrences = nodeOccurrences(context, node)
-          for (const [occurrence] of occurrences.entries()) {
+          const count = nodeOccurrences(markers, node)
+          for (let occurrence = 0; occurrence < count; occurrence++) {
             for (const binding of node.bindings) {
               const handler = handlers[binding.id]
               if (!handler) {
@@ -177,50 +196,68 @@ export function hydratePlan(
   )
 }
 
-/**
- * Resolves the DOM nodes a plan node names.
- *
- * The expected tag is passed for `kind === 'element'` and for nothing else.
- * `tagName` is only ever recorded for an element, and only an element has a tag
- * to compare: a root marker points at a container, a text marker at a text
- * node, and a region marker at a comment. Passing a tag for those would turn a
- * correct hydration into `ZEUS_HYDRATION_TAG_MISMATCH`.
- *
- * The comparison is exact, not case-folded. The compiler records the tag as it
- * appears in the JSX, and that is what the browser produces: `localName` is
- * lowercased for HTML and keeps its case for SVG (`linearGradient`,
- * `foreignObject`). A JSX tag written `<DIV>` never reaches here at all — the
- * lowering step treats an uppercase identifier as a component, not an element.
- */
 function nodeOccurrences(
-  context: HydrationContext,
+  markers: ReadonlyMap<string, Comment[]>,
   node: HydrationPlanNode,
-): Node[] {
-  const expectedTag = node.kind === 'element' ? node.tagName : undefined
-  try {
-    return context.nodes(node.id, expectedTag)
-  } catch (error) {
-    if (
-      node.optional &&
-      error instanceof Error &&
-      error.message.startsWith('ZEUS_HYDRATION_MARKER_MISSING:')
-    ) {
-      // An optional node that is absent is the branch not being taken. A
-      // present marker whose target is missing or of the wrong kind is a
-      // different failure and must not be swallowed here — that distinction is
-      // the whole point of checking `MARKER_MISSING` by name rather than
-      // catching everything.
-      return []
-    }
-    throw error
+): number {
+  const entries = markers.get(node.id)
+  if (!entries) {
+    if (node.optional) return 0
+    throw new Error(`ZEUS_HYDRATION_MARKER_MISSING: ${node.id}`)
   }
+  // Root, component and control-flow markers are anchors. An empty
+  // region has no following target, even when followed by another region.
+  if (node.kind === 'element' || node.kind === 'text') {
+    for (const marker of entries) {
+      const target = resolveTarget(
+        marker,
+        node.id,
+        node.kind === 'element' ? node.tagName : undefined,
+        true,
+      )
+      if (node.kind === 'text' && target.nodeType !== 3) {
+        throw new TypeError(`ZEUS_HYDRATION_TEXT_TARGET: ${node.id}`)
+      }
+      if (node.kind === 'element' && target.nodeType !== 1) {
+        throw new TypeError(`ZEUS_HYDRATION_ELEMENT_TARGET: ${node.id}`)
+      }
+    }
+  }
+  return entries.length
+}
+
+function resolveTarget(
+  marker: Comment,
+  id: string,
+  expectedTag?: string,
+  withinMarker = false,
+): Node {
+  let target = marker.nextSibling
+  // Manual lookups may start at a root anchor. A concrete plan target
+  // must belong to this marker, never the next binding or list row.
+  while (target && target.nodeType === 8) {
+    if (withinMarker && isMarker(target)) {
+      throw new Error(`ZEUS_HYDRATION_TARGET_MISSING: ${id}`)
+    }
+    target = target.nextSibling
+  }
+  if (!target) throw new Error(`ZEUS_HYDRATION_TARGET_MISSING: ${id}`)
+  // HTML localName is lowercase. SVG preserves case (e.g. linearGradient).
+  if (
+    expectedTag !== undefined &&
+    (target.nodeType !== 1 || (target as Element).localName !== expectedTag)
+  ) {
+    throw new Error(
+      `ZEUS_HYDRATION_TAG_MISMATCH: ${id}; expected <${expectedTag}>`,
+    )
+  }
+  return target
 }
 
 function createHydrationContext(
-  container: Element | DocumentFragment,
+  markers: ReadonlyMap<string, Comment[]>,
   allowDuplicateMarkers: boolean,
 ): HydrationContext {
-  const markers = indexMarkers(container)
   if (!allowDuplicateMarkers) {
     const duplicate = Array.from(markers).find(
       ([, entries]) => entries.length > 1,
@@ -230,35 +267,23 @@ function createHydrationContext(
     }
   }
 
-  const nodes = (id: string, expectedTag?: string): Node[] => {
+  const lookup = (id: string): Comment[] => {
     const entries = markers.get(id)
     if (!entries) throw new Error(`ZEUS_HYDRATION_MARKER_MISSING: ${id}`)
-    return entries.map(marker => {
-      const target = nextHydratableNode(marker)
-      if (!target) {
-        throw new Error(`ZEUS_HYDRATION_TARGET_MISSING: ${id}`)
-      }
-      if (
-        expectedTag !== undefined &&
-        (target.nodeType !== 1 || (target as Element).localName !== expectedTag)
-      ) {
-        throw new Error(
-          `ZEUS_HYDRATION_TAG_MISMATCH: ${id}; expected <${expectedTag}>`,
-        )
-      }
-      return target
-    })
+    return entries
   }
 
+  const nodes = (id: string, expectedTag?: string): Node[] =>
+    lookup(id).map(marker => resolveTarget(marker, id, expectedTag))
+
   const node = (id: string, expectedTag?: string, occurrence = 0): Node => {
-    const targets = nodes(id, expectedTag)
-    const target = targets[occurrence]
-    if (!target) {
+    const marker = lookup(id)[occurrence]
+    if (!marker) {
       throw new Error(
         `ZEUS_HYDRATION_OCCURRENCE_MISSING: ${id}; occurrence ${occurrence}`,
       )
     }
-    return target
+    return resolveTarget(marker, id, expectedTag)
   }
 
   return {
@@ -338,10 +363,4 @@ function isMarker(node: Node | null): boolean {
     node.nodeType === 8 &&
     (node as Comment).data.startsWith(MARKER_PREFIX)
   )
-}
-
-function nextHydratableNode(marker: Comment): Node | null {
-  let node = marker.nextSibling
-  while (node && node.nodeType === 8) node = node.nextSibling
-  return node
 }

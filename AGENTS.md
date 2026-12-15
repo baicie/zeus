@@ -192,7 +192,7 @@ pipeline.rs    阶段顺序与早退形状（transform_module 委托给它）
 > （现行结构）、[`module-ownership.md`](docs/architecture/compiler/module-ownership.md)、
 > [`ir-contract.md`](docs/architecture/compiler/ir-contract.md)
 >
-> 黄金基线 45 个 fixture，快照 code / map / diagnostics / hydrationPlan / hmrPlan。
+> 黄金基线 46 个 fixture，快照 code / map / diagnostics / hydrationPlan / hmrPlan。
 > 位置：`crates/zeus_compiler/tests/golden.rs`。
 
 ---

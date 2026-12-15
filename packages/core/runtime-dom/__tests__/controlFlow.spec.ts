@@ -137,6 +137,46 @@ describe('mountShow', () => {
     expect(root.textContent).toBe('yes')
   })
 
+  it('keeps the selected branch, its local input state and its live bindings', () => {
+    const [count, setCount] = createSignal(1)
+    const root = document.createElement('div')
+    const anchor = document.createComment('')
+    root.append(anchor)
+    document.body.append(root)
+    let cleanups = 0
+    const field = () => {
+      const input = document.createElement('input')
+      effect(() => {
+        input.title = String(count())
+      })
+      onCleanup(() => {
+        cleanups++
+      })
+      return input
+    }
+    const stop = createRoot(dispose => {
+      mountShow(root, anchor, () => count() > 0, field, field)
+      return dispose
+    })
+    const original = root.querySelector('input')!
+    original.value = 'saved'
+    original.focus()
+    setCount(2)
+    expect(root.firstChild).toBe(original)
+    expect(document.activeElement).toBe(original)
+    expect(original.value).toBe('saved')
+    expect(original.title).toBe('2')
+    expect(cleanups).toBe(0)
+    setCount(0)
+    const fallback = root.firstChild
+    expect(fallback).not.toBe(original)
+    setCount(-1)
+    expect(root.firstChild).toBe(fallback)
+    expect(cleanups).toBe(1)
+    stop()
+    expect(cleanups).toBe(2)
+  })
+
   it('updates Show without fallback', () => {
     const visible = state(false)
     const clone = template('<div><!></div>')()

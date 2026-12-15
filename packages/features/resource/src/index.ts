@@ -4,7 +4,7 @@ import {
   onCleanup,
   type Accessor,
 } from '@zeus-js/signal'
-import { getCurrentScope, untrack } from '@zeus-js/signal/internal'
+import { getCurrentScope, scope, untrack } from '@zeus-js/signal/internal'
 
 export type ResourceStatus = 'pending' | 'success' | 'error'
 
@@ -48,6 +48,8 @@ export interface Resource<T> {
 
 type Source<K> = K | Accessor<K>
 
+const CACHE_LIMIT = 128
+
 interface CacheEntry<T> {
   data: T
   updatedAt: number
@@ -72,7 +74,10 @@ export function createResource<T, K>(
   options: ResourceOptions<K, T> = {},
 ): Resource<T> {
   const keyOf = options.key ?? (primitiveKey as (source: K) => string)
-  const cache = new Map<string, CacheEntry<T>>()
+  const staleTime = options.staleTime ?? 0
+  const cache = staleTime > 0 ? new Map<string, CacheEntry<T>>() : undefined
+  const subscription =
+    typeof source === 'function' && getCurrentScope() ? scope() : undefined
   const [state, setState] = createSignal<ResourceState<T>>({
     status: 'pending',
     pending: true,
@@ -87,60 +92,71 @@ export function createResource<T, K>(
   let disposed = false
   let lastSource!: K
 
-  const cancel = (): void => {
-    generation++
-    controller?.abort()
+  const invalidate = (): number => {
+    const current = ++generation
+    const previous = controller
     controller = undefined
+    previous?.abort()
+    return current
+  }
+
+  const cancel = (): void => {
+    invalidate()
   }
 
   const refetch = (): Promise<T> =>
     untrack(async () => {
       if (disposed) throw new Error('Resource has been disposed')
       const currentSource = lastSource
-      const key = keyOf(currentSource)
-      const now = Date.now()
-      cancel()
-      const requestGeneration = ++generation
-      const cached = cache.get(key)
-      if (
-        cached &&
-        options.staleTime !== undefined &&
-        now - cached.updatedAt < options.staleTime
-      ) {
-        setState({
-          status: 'success',
-          pending: false,
-          success: true,
-          error: undefined,
-          data: cached.data,
-          stale: false,
-          updatedAt: cached.updatedAt,
-        })
-        return cached.data
+      // Both abort listeners and a user-provided key can synchronously
+      // invalidate this generation. Never overwrite a newer controller.
+      const requestGeneration = invalidate()
+      const assertCurrent = (): void => {
+        if (requestGeneration !== generation)
+          throw new Error('Resource request became stale')
       }
-
-      const requestController = new AbortController()
-      controller = requestController
-      const previous = state().data
-      setState({
-        status: 'pending',
-        pending: true,
-        success: false,
-        error: undefined,
-        data: previous,
-        stale: previous !== undefined,
-        updatedAt: state().updatedAt,
-      })
-
       try {
+        assertCurrent()
+        const key = keyOf(currentSource)
+        assertCurrent()
+        const cached = cache?.get(key)
+        if (cached && Date.now() - cached.updatedAt < staleTime) {
+          cache?.delete(key)
+          cache?.set(key, cached)
+          setState({
+            status: 'success',
+            pending: false,
+            success: true,
+            error: undefined,
+            data: cached.data,
+            stale: false,
+            updatedAt: cached.updatedAt,
+          })
+          return cached.data
+        }
+
+        const requestController = new AbortController()
+        controller = requestController
+        setState({
+          ...state(),
+          status: 'pending',
+          pending: true,
+          success: false,
+          error: undefined,
+          stale: state().data !== undefined,
+        })
+        assertCurrent()
         const data = await fetcher(currentSource, {
           signal: requestController.signal,
         })
-        if (disposed || requestGeneration !== generation) {
-          throw new Error('Resource request became stale')
-        }
+        assertCurrent()
         const updatedAt = Date.now()
-        cache.set(key, { data, updatedAt })
+        if (cache) {
+          cache.delete(key)
+          if (cache.size >= CACHE_LIMIT)
+            cache.delete(cache.keys().next().value!)
+          cache.set(key, { data, updatedAt })
+        }
         setState({
           status: 'success',
           pending: false,
@@ -152,28 +168,18 @@ export function createResource<T, K>(
         })
         return data
       } catch (error) {
-        if (disposed || requestGeneration !== generation) throw error
-        if (requestController.signal.aborted) {
-          setState({
-            ...state(),
-            status: 'pending',
-            pending: true,
-            success: false,
-            stale: state().data !== undefined,
-          })
-        } else {
-          setState({
-            ...state(),
-            status: 'error',
-            pending: false,
-            success: false,
-            error,
-            stale: state().data !== undefined,
-          })
-        }
+        if (requestGeneration !== generation) throw error
+        setState({
+          ...state(),
+          status: 'error',
+          pending: false,
+          success: false,
+          error,
+          stale: state().data !== undefined,
+        })
         throw error
       } finally {
-        if (controller === requestController) controller = undefined
+        if (requestGeneration === generation) controller = undefined
       }
     })
 
@@ -181,7 +187,8 @@ export function createResource<T, K>(
     if (disposed) return
     disposed = true
     cancel()
-    cache.clear()
+    cache?.clear()
+    subscription?.stop()
   }
 
   const readSource = (): K =>
@@ -192,12 +199,8 @@ export function createResource<T, K>(
     untrack(() => void refetch().catch(() => undefined))
   }
 
-  if (typeof source === 'function' && getCurrentScope()) {
-    createEffect(load)
-  } else {
-    lastSource = readSource()
-    untrack(() => void refetch().catch(() => undefined))
-  }
+  if (subscription) subscription.run(() => createEffect(load))
+  else load()
   if (getCurrentScope()) onCleanup(dispose)
 
   return {

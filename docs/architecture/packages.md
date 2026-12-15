@@ -55,8 +55,8 @@ per-platform binaries) belong together.
 `compiler` may depend on nothing outside itself. The runtime consumes compiler
 _output_, never the compiler itself.
 
-`compiler-wasm` is `private: true` and is not in the fixed release group. That
-is deliberate — it ships inside the Playground build rather than to npm.
+`@zeus-js/compiler-wasm` has an independent release line. The external
+Playground installs it from npm.
 
 ### `features` — optional capabilities
 
@@ -86,16 +86,16 @@ That distinction is why they stay together here.
 
 ### `tooling` — developer tooling
 
-| Package             | Role                                   |
-| ------------------- | -------------------------------------- |
-| `vite-plugin`       | build integration                      |
-| `eslint-plugin`     | lint rules                             |
-| `testing`           | official test helpers                  |
-| `playground-engine` | the Playground's compile engine        |
-| `consumer`          | internal DevTools consumer (`private`) |
+| Package             | Role                            |
+| ------------------- | ------------------------------- |
+| `vite-plugin`       | build integration               |
+| `eslint-plugin`     | lint rules                      |
+| `testing`           | official test helpers           |
+| `playground-engine` | the Playground's compile engine |
+| `consumer`          | DevTools consumer               |
 
-Three of these have version lines separate from the 32-package fixed release
-group: `vite-plugin` (`0.0.5`), `consumer` (private), and `create-zeus`.
+Both `@zeus-js/vite-plugin` and `@zeus-js/devtools-consumer` have independent
+release lines outside the 32-package fixed group.
 
 ### `create` — scaffolding and registry
 
@@ -112,25 +112,8 @@ one directory does not merge their releases.
 
 ## Dependency direction
 
-```
-        core          compiler
-          │              │
-          └──────┬───────┘
-                 ▼
-             features
-                 │
-                 ▼
-               web-c
-                 │
-                 ▼
-              tooling
-                 │
-                 ▼
-                create
-```
-
-Each domain may depend on the ones above it, and must not depend on the ones
-below it. Concretely:
+Each row lists all permitted cross-domain dependencies. Packages can also
+depend on others in their own domain.
 
 | Domain     | May depend on                                      |
 | ---------- | -------------------------------------------------- |
@@ -143,19 +126,18 @@ below it. Concretely:
 
 Two additional rules:
 
-1. **A publishable package may not depend on a private one.** A consumer
-   installing from npm cannot resolve `@zeus-js/devtools-consumer`, so a
-   published package depending on it is broken on arrival.
+1. **A publishable package may not depend on a private one.** The rule covers
+   `dependencies`, `peerDependencies` and `optionalDependencies`, even within
+   the same domain.
 2. **`core` and `compiler` depend on nothing else.** They are the floor. If a
    change seems to need an upward dependency, the package is in the wrong
    domain.
 
 ### The `compiler-shared` question
 
-`compiler-shared` sits in `compiler` rather than `core` even though the runtime
-is conceptually downstream of its IR types. No runtime package imports it — the
-Rust crate is the only consumer, through a canonical JSON fixture. Placing it in
-`core` would make the layout claim a runtime dependency that does not exist.
+`compiler-shared` remains in the fixed release group. The active compiler
+contract lives in `crates/zeus_compiler/src/ir.rs`. There are no runtime
+consumers of this legacy package. Retiring it requires a release decision.
 
 ---
 
@@ -186,23 +168,23 @@ Choose by role.
    `checkReleaseLists` if it publishes.
 5. If it publishes, decide its release line: the 32-package fixed group, the
    native group, or its own version line.
-6. Update [packages.md](./packages.md) and this page.
+6. Update this page and the [migration map](./packages-migration-map.md).
 
 The gate fails on any of these being skipped, which is the point: adding a
 package is a decision, and the decision has to be written down.
 
 ---
 
-## Private versus published
+## Package visibility and release groups
 
-|               | Published                        | Private        |
-| ------------- | -------------------------------- | -------------- |
-| npm           | installed by consumers           | workspace only |
-| Release group | fixed / native / own line        | never          |
-| Version       | follows its group                | independent    |
-| Dependencies  | may not include private packages | anything       |
+None of the 38 package manifests currently sets `private: true`. A manifest
+allows publication independently of how release automation selects packages.
 
-Private packages today: `zeus-ui`, `compiler-wasm`, `@zeus-js/devtools-consumer`.
+| Release configuration                                                  | Membership                                                                                    |
+| ---------------------------------------------------------------------- | --------------------------------------------------------------------------------------------- |
+| [Fixed group](../../scripts/release.config.ts)                         | 32 packages, including the 8 native packages                                                  |
+| [Standalone release list](../../scripts/release/standalone-release.ts) | `create-zeus`, `@zeus-js/vite-plugin`, `@zeus-js/devtools-consumer`, `@zeus-js/compiler-wasm` |
+| Outside both lists                                                     | `zeus-ui`, `@zeus-ui/registry`                                                                |
 
 ---
 
@@ -241,5 +223,5 @@ A retired path that still resolves keeps two layouts alive. The gate treats
 the old path's reappearance as a failure for that reason.
 
 **"`vite-plugin` is a build tool, put it in the release group."**
-It has its own version line (`0.0.5`) and is deliberately outside the 32. A
+It has its own version line and is deliberately outside the 32. A
 gate check asserts it stays out.

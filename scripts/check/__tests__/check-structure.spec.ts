@@ -68,12 +68,6 @@ const NPM_NAMES: Record<string, string> = {
   'tooling/consumer': '@zeus-js/devtools-consumer',
 }
 
-const PRIVATE_PACKAGES = new Set([
-  'zeus-ui',
-  '@zeus-js/compiler-wasm',
-  '@zeus-js/devtools-consumer',
-])
-
 interface PackageOverride {
   readonly domain?: string
   readonly shortName?: string
@@ -105,7 +99,6 @@ function makeWorkspace(overrides: PackageOverride[] = []): string {
       const manifest: Record<string, unknown> = {
         name: npmName,
         version: '0.0.0',
-        ...(PRIVATE_PACKAGES.has(npmName) ? { private: true } : {}),
         ...(override?.omitRepositoryDirectory
           ? {}
           : {
@@ -272,21 +265,28 @@ describe('check:structure', () => {
     GATE_TIMEOUT,
   )
 
-  it(
-    'fails when a publishable package depends on a private one',
-    () => {
+  it.each(['dependencies', 'peerDependencies', 'optionalDependencies'])(
+    'rejects a private package in %s within the same domain',
+    field => {
       const workspace = makeWorkspace([
         {
-          domain: 'features',
-          shortName: 'query',
+          domain: 'tooling',
+          shortName: 'consumer',
+          packageJson: { private: true },
+        },
+        {
+          domain: 'tooling',
+          shortName: 'vite-plugin',
           packageJson: {
-            dependencies: { '@zeus-js/devtools-consumer': 'workspace:*' },
+            [field]: { '@zeus-js/devtools-consumer': 'workspace:*' },
           },
         },
       ])
       const { code, output } = runGate(workspace)
       expect(code).not.toBe(0)
-      expect(output).toContain('private')
+      expect(output).toContain(
+        'depends on private package @zeus-js/devtools-consumer',
+      )
     },
     GATE_TIMEOUT,
   )

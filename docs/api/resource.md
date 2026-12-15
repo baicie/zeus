@@ -18,7 +18,14 @@ resource.stale()
 ```
 
 应在 Zeus owner 内创建资源，以便 source accessor 自动触发重取并在 owner 释放时取消
-请求。`dispose()` 可用于显式释放资源。
+请求。`dispose()` 会立即停止跟踪来源、取消当前请求并清空缓存，可重复调用。
+
+对象来源需要提供 `key`。键计算失败会使前一次请求失效，`status()` 变为
+`error`，`error()` 返回原始异常。已有数据保留并标记为 `stale`。手动调用
+`refetch()` 时，返回的 Promise 也会以该异常拒绝。
+
+`staleTime` 省略或小于等于零时不缓存结果。设为正数时，每个资源最多缓存
+128 个键，优先淘汰最久未使用的条目。命中缓存不会延长从请求成功起算的有效期。
 
 ## 与 ErrorBoundary 集成
 

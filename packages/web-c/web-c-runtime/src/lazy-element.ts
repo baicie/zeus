@@ -6,6 +6,7 @@ import { invokeFormCallback } from './form-callbacks'
 import { registerHost, requireHostRef } from './host-ref'
 import {
   cancelAncestorWait,
+  disconnectInstance,
   initializeComponent,
   rejectComponentReady,
   waitForComponentReady,
@@ -82,9 +83,9 @@ export function createLazyElementClass(
         )
       }
 
-      if (hostRef.loaded) {
+      if (hostRef.instance) {
         try {
-          hostRef.instance?.disconnected?.()
+          disconnectInstance(hostRef)
         } finally {
           for (const name of Object.keys(hostRef.exposedMethods)) {
             delete hostRef.exposedMethods[name]

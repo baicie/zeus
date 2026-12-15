@@ -10,6 +10,19 @@ import type { HostRef, ZeusComponentModule } from './types'
 
 const moduleCache = new WeakMap<HostRef['meta'], Promise<ZeusComponentModule>>()
 const ancestorWaitCancellations = new WeakMap<HostRef, () => void>()
+// Loading a module and connecting its instance have different lifetimes.
+// A setup event can detach the host before the loading promise settles.
+const connectedInstances = new WeakSet<HostRef>()
+
+export function disconnectInstance(hostRef: HostRef): void {
+  if (connectedInstances.delete(hostRef)) hostRef.instance?.disconnected?.()
+}
+
+function connectInstance(hostRef: HostRef): void {
+  connectedInstances.add(hostRef)
+  hostRef.instance?.connected?.()
+  if (connectedInstances.has(hostRef)) flushPendingFormCallbacks(hostRef)
+}
 
 export function cancelAncestorWait(hostRef: HostRef): void {
   ancestorWaitCancellations.get(hostRef)?.()
@@ -55,8 +68,7 @@ export async function initializeComponent(hostRef: HostRef): Promise<void> {
     isWithinRuntimeDomMove(hostRef.host) &&
     !findPendingAncestor(hostRef.host)
   ) {
-    hostRef.instance?.connected?.()
-    flushPendingFormCallbacks(hostRef)
+    connectInstance(hostRef)
     return
   }
 
@@ -82,7 +94,10 @@ export async function initializeComponent(hostRef: HostRef): Promise<void> {
     }
   }
 
-  if (hostRef.connected && hostRef.loaded) resolveReadyWaiters(hostRef)
+  if (hostRef.connected && hostRef.loaded) {
+    if (!connectedInstances.has(hostRef)) return initializeComponent(hostRef)
+    resolveReadyWaiters(hostRef)
+  }
 }
 
 async function doInitializeComponent(hostRef: HostRef): Promise<void> {
@@ -101,17 +116,19 @@ async function doInitializeComponent(hostRef: HostRef): Promise<void> {
   hostRef.instance = instance
 
   try {
-    instance.connected?.()
-    flushPendingFormCallbacks(hostRef)
+    connectInstance(hostRef)
 
-    const rendered = instance.render?.()
+    const rendered = connectedInstances.has(hostRef)
+      ? instance.render?.()
+      : undefined
 
-    if (rendered !== undefined) {
+    if (rendered !== undefined && connectedInstances.has(hostRef)) {
       mountRenderedOutput(hostRef, rendered)
     }
 
     hostRef.loaded = true
   } catch (error) {
+    connectedInstances.delete(hostRef)
     hostRef.instance = undefined
     hostRef.loaded = false
 
@@ -124,8 +141,7 @@ async function doInitializeComponent(hostRef: HostRef): Promise<void> {
 async function reconnectComponent(hostRef: HostRef): Promise<void> {
   await waitForAncestors(hostRef)
   if (!hostRef.connected) return
-  hostRef.instance?.connected?.()
-  flushPendingFormCallbacks(hostRef)
+  connectInstance(hostRef)
 }
 
 async function waitForAncestors(hostRef: HostRef): Promise<void> {

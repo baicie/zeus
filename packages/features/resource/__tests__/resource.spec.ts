@@ -16,6 +16,86 @@ const deferred = <T>() => {
 describe('@zeus-js/resource', () => {
   afterEach(() => vi.restoreAllMocks())
 
+  it('surfaces invalid object keys on the initial load and on refetch', async () => {
+    const resource = createResource({ id: 1 }, () => 'unused')
+    expect(resource.status()).toBe('error')
+    expect(resource.pending()).toBe(false)
+    expect(resource.error()).toBeInstanceOf(Error)
+    await expect(resource.refetch()).rejects.toThrow('options.key')
+    resource.dispose()
+  })
+
+  it('invalidates pending work before evaluating the new key', async () => {
+    const request = deferred<string>()
+    const [source, setSource] = createSignal('ok')
+    const failure = new Error('invalid key')
+    const abort = vi.fn()
+    const [resource, stop] = createRoot(
+      dispose =>
+        [
+          createResource(
+            source,
+            (_, { signal }) => {
+              signal.addEventListener('abort', abort)
+              return request.promise
+            },
+            {
+              key(value) {
+                if (value === 'bad') throw failure
+                return value
+              },
+              initialData: 'original',
+            },
+          ),
+          dispose,
+        ] as const,
+    )
+    setSource('bad')
+    request.resolve('obsolete')
+    await request.promise
+    expect(resource.error()).toBe(failure)
+    expect(resource.data()).toBe('original')
+    expect(resource.stale()).toBe(true)
+    expect(abort).toHaveBeenCalledTimes(1)
+    await expect(resource.refetch()).rejects.toBe(failure)
+    stop()
+  })
+
+  it('stops reading an accessor when explicitly disposed inside a live owner', () => {
+    const [source, setSource] = createSignal(1)
+    const read = vi.fn(source)
+    const stop = createRoot(dispose => {
+      const resource = createResource(read, value => value)
+      resource.dispose()
+      resource.dispose()
+      return dispose
+    })
+    setSource(2)
+    stop()
+    expect(read).toHaveBeenCalledTimes(1)
+  })
+
+  it('bounds fresh entries and keeps recently reused keys', async () => {
+    const [source, setSource] = createSignal(0)
+    const fetcher = vi.fn((x: number) => x)
+    const stop = createRoot(dispose => {
+      createResource(source, fetcher, { staleTime: Infinity })
+      return dispose
+    })
+    await Promise.resolve()
+    for (let key = 1; key < 128; key++) {
+      setSource(key)
+      await Promise.resolve()
+    }
+    for (const key of [0, 128, 0, 1]) {
+      setSource(key)
+      await Promise.resolve()
+    }
+    expect(fetcher).toHaveBeenCalledTimes(130)
+    expect(fetcher.mock.lastCall?.[0]).toBe(1)
+    stop()
+  })
+
   it('keeps late responses from overwriting the latest source', async () => {
     const requests: ReturnType<typeof deferred<string>>[] = []
     const resource = createResource('key', () => {

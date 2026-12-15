@@ -73,13 +73,10 @@
     "packages/web-c/*/__tests__",
     "examples/headless/src",
     "examples/headless/__tests__",
-    "packages/create/registry/src",
-    "packages/create/registry/__tests__",
-    "create/*/src",
-    "create/*/__tests__",
+    "packages/create/*/src",
+    "packages/create/*/__tests__",
     "scripts/bench/fixtures/*/src",
     "scripts/bench/fixtures/*/vite.config.ts",
     "scripts/**/*.ts"
-  ],
-  "exclude": ["create/zeus-ui/src"]
+  ]
 }

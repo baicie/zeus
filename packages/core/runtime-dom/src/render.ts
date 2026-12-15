@@ -9,7 +9,7 @@ import {
 } from './autoHydration'
 import { createOwner, disposeOwner, runWithOwner } from './context'
 import { emitDevtoolsEvent, getDevtoolsObjectId } from './devtools'
-import { insert } from './insert'
+import { insert } from './range'
 
 import type { JSXValue } from './types'
 

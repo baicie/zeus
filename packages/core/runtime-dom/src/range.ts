@@ -74,6 +74,25 @@ export function insertTracked(
   return [node]
 }
 
+export function insert(
+  parent: Node,
+  value: JSXValue,
+  marker: Node | null = null,
+): void {
+  if (value === undefined) {
+    if (__DEV__) {
+      console.warn(
+        '[Zeus runtime] insert received `undefined`, which is ignored. ' +
+          'Use `null` or a fallback value explicitly if you want to suppress this warning.',
+      )
+    }
+
+    return
+  }
+
+  insertTracked(parent, value, marker)
+}
+
 export function removeNodes(nodes: readonly Node[]): void {
   for (const node of nodes) {
     node.parentNode?.removeChild(node)

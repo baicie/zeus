@@ -123,6 +123,9 @@ export interface AuthorizationInput {
   readonly coreVersions?: Readonly<Record<string, string>>
   /** UI package versions read from the paired checkout. */
   readonly uiVersions?: Readonly<Record<string, string>>
+  /** Derived from the tagged record, checkout tree and exact Core pins. */
+  readonly verifiedUiVersion?: string
+  readonly uiPairingProblem?: string
   /** The UI commit the pairing record names. */
   readonly uiCommit?: string
   /**
@@ -420,7 +423,7 @@ export function evaluateReleaseAuthorization(
     )
   }
 
-  // 6. Core and UI declare the same version, at immutable commits.
+  // 6. Core and UI match the verified pair at immutable commits.
   const coreVersions = input.coreVersions ?? {}
   const coreDistinct = [...new Set(Object.values(coreVersions))]
   if (Object.keys(coreVersions).length === 0) {
@@ -445,6 +448,14 @@ export function evaluateReleaseAuthorization(
         AUTHORIZATION_RULES.coreUiPairing,
         'REFUSED',
         `Core manifests are at ${coreDistinct[0]}, but the tag names ${version}`,
+      ),
+    )
+  } else if (input.uiPairingProblem) {
+    findings.push(
+      finding(
+        AUTHORIZATION_RULES.coreUiPairing,
+        'REFUSED',
+        input.uiPairingProblem,
       ),
     )
   } else if (input.bootstrap === true) {
@@ -514,7 +525,16 @@ export function evaluateReleaseAuthorization(
     )
   } else {
     const uiDistinct = [...new Set(Object.values(input.uiVersions ?? {}))]
-    if (uiDistinct.length > 1) {
+    const expectedUiVersion = input.verifiedUiVersion ?? version
+    if (uiDistinct.length === 0) {
+      findings.push(
+        finding(
+          AUTHORIZATION_RULES.coreUiPairing,
+          'REFUSED',
+          'the paired UI version is missing',
+        ),
+      )
+    } else if (uiDistinct.length > 1) {
       findings.push(
         finding(
           AUTHORIZATION_RULES.coreUiPairing,
@@ -522,18 +542,12 @@ export function evaluateReleaseAuthorization(
           `UI packages disagree on version: ${uiDistinct.join(', ')}`,
         ),
       )
-    } else if (uiDistinct.length === 1 && uiDistinct[0] !== version) {
-      /*
-       * The pairing is not "Core and UI each agree with themselves" — it is
-       * "they are the same version". Checking only the Core side let a UI
-       * checkout at an older version pass, which is the exact drift the
-       * pairing rule exists to catch.
-       */
+    } else if (uiDistinct[0] !== expectedUiVersion) {
       findings.push(
         finding(
           AUTHORIZATION_RULES.coreUiPairing,
           'REFUSED',
-          `UI packages are at ${uiDistinct[0]}, but Core is cutting ${version}`,
+          `UI packages are at ${uiDistinct[0]}, but the expected UI version is ${expectedUiVersion}`,
         ),
       )
     } else {
@@ -541,7 +555,7 @@ export function evaluateReleaseAuthorization(
         finding(
           AUTHORIZATION_RULES.coreUiPairing,
           'AUTHORIZED',
-          `Core and UI are both at ${version}, UI at ${input.uiCommit}`,
+          `Core ${version} paired with UI ${expectedUiVersion} at ${input.uiCommit}`,
         ),
       )
     }

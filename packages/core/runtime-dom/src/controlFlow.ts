@@ -1,5 +1,7 @@
 // packages/runtime-dom/src/controlFlow.ts
 
+import { createMemo } from '@zeus-js/signal'
+
 import { mountDynamic } from './insert'
 import { mountFor as mountForRuntime } from './list'
 
@@ -32,11 +34,14 @@ export function mountShow(
   children: () => JSXValue,
   fallback?: () => JSXValue,
 ): void {
-  mountDynamic(parent, marker, () => {
+  const visible = createMemo(() => {
     const condition = when()
     assertValue(condition, 'Show `when`')
-    return condition ? children() : fallback ? fallback() : null
+    return Boolean(condition)
   })
+  mountDynamic(parent, marker, () =>
+    visible() ? children() : fallback ? fallback() : null,
+  )
 }
 
 export type ForProps<T, K = unknown> = {

@@ -27,7 +27,8 @@ export {
   type HydrationPlanNode,
 } from './hydration'
 
-export { insert, mountDynamic } from './insert'
+export { insert, insertTracked } from './range'
+export { mountDynamic } from './insert'
 
 export { Portal, type PortalProps } from './portal'
 
@@ -77,7 +78,6 @@ export {
   type TransitionSpec,
 } from './transition'
 
-export { insertTracked } from './insert'
 export { isWithinRuntimeDomMove } from './domMove'
 
 export { marker, child, removeNodes } from './dom'

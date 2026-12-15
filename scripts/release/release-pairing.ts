@@ -27,6 +27,8 @@ export interface ReleasePairing {
    */
   readonly uiCommit: string | null
   readonly uiVersion: string
+  /** Required for independently numbered UI release candidates. */
+  readonly uiSourceTreeSha?: string
   readonly verifiedAt: string
   /**
    * Marks a release that publishes a new version line without a UI pair.
@@ -57,6 +59,13 @@ export interface PairingProblem {
 const SHA = /^[0-9a-f]{40}$/i
 const SEMVER = /^\d+\.\d+\.\d+(?:-(?:alpha|beta|rc)\.\d+)?$/
 const ISO_UTC = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d{3})?Z$/
+
+function isLaterUiRc(core: unknown, ui: string): boolean {
+  const rc = /^(\d+\.\d+\.\d+)-rc\.(0|[1-9]\d*)$/
+  const from = typeof core === 'string' && rc.exec(core)
+  const to = rc.exec(ui)
+  return !!from && !!to && from[1] === to[1] && Number(to[2]) > Number(from[2])
+}
 
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null && !Array.isArray(value)
@@ -129,11 +138,21 @@ export function validatePairingRecord(
      */
     push('uiCommit must be a full 40-character SHA, not a branch or tag')
   }
+  const hasTree =
+    typeof value.uiSourceTreeSha === 'string' && SHA.test(value.uiSourceTreeSha)
+  if (value.uiSourceTreeSha !== undefined && (!hasTree || bootstrap)) {
+    push(
+      'uiSourceTreeSha requires a paired release and a full 40-character tree SHA',
+    )
+  }
   if (typeof value.uiVersion !== 'string' || !SEMVER.test(value.uiVersion)) {
     push('uiVersion must be a version this policy releases')
-  } else if (value.uiVersion !== value.coreVersion) {
+  } else if (
+    value.uiVersion !== value.coreVersion &&
+    (bootstrap || !hasTree || !isLaterUiRc(value.coreVersion, value.uiVersion))
+  ) {
     push(
-      `uiVersion ${String(value.uiVersion)} does not equal coreVersion ${String(value.coreVersion)}; the pair must be one version`,
+      `uiVersion ${String(value.uiVersion)} does not equal coreVersion ${String(value.coreVersion)}; the pair must be one version unless a later UI RC on the same line pins its source tree`,
     )
   }
   if (typeof value.verifiedAt !== 'string' || !ISO_UTC.test(value.verifiedAt)) {

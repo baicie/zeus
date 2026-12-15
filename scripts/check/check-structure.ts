@@ -252,15 +252,18 @@ function domainOf(
   return records.find(record => record.name === name)?.domain
 }
 
+function productionDependencies(manifest: PackageJson): string[] {
+  return Object.keys({
+    ...manifest.dependencies,
+    ...manifest.peerDependencies,
+    ...manifest.optionalDependencies,
+  })
+}
+
 function checkDependencyDirection(records: readonly PackageRecord[]): void {
   for (const record of records) {
     const allowed = ALLOWED_DOMAIN_DEPS[record.domain]
-    const declared = {
-      ...record.packageJson.dependencies,
-      ...record.packageJson.peerDependencies,
-      ...record.packageJson.optionalDependencies,
-    }
-    for (const dependency of Object.keys(declared)) {
+    for (const dependency of productionDependencies(record.packageJson)) {
       const target = domainOf(records, dependency)
       if (target === undefined) continue
       if (target === record.domain) continue
@@ -277,11 +280,7 @@ function checkDependencyDirection(records: readonly PackageRecord[]): void {
 function checkNoPrivateDependency(records: readonly PackageRecord[]): void {
   for (const record of records) {
     if (record.packageJson.private === true) continue
-    const declared = {
-      ...record.packageJson.dependencies,
-      ...record.packageJson.peerDependencies,
-    }
-    for (const dependency of Object.keys(declared)) {
+    for (const dependency of productionDependencies(record.packageJson)) {
       const target = records.find(candidate => candidate.name === dependency)
       if (target?.packageJson.private === true) {
         fail(
@@ -345,7 +344,7 @@ function checkReleaseLists(records: readonly PackageRecord[]): void {
   }
   if (zeusFixedPackages.includes('@zeus-js/compiler-wasm')) {
     fail(
-      '@zeus-js/compiler-wasm is private and must not be in the fixed release group',
+      '@zeus-js/compiler-wasm has an independent release and must not be in the fixed release group',
     )
   }
 }

@@ -212,7 +212,7 @@ client state from `input.value` when edits made before hydration should be kept.
 
 The compiler returns the matching `hydrationPlan` from `transformModule()`.
 `hydratePlan(container, plan, handlers)` consumes that structure and requires a
-handler for every planned binding:
+handler for every rendered binding:
 
 ```ts
 import { hydratePlan } from '@zeus-js/zeus'
@@ -229,7 +229,14 @@ IDs shared by DOM and SSR compilation. A missing handler fails with
 `ZEUS_HYDRATION_HANDLER_MISSING` and disposes work already attached during that
 setup. Branch-owned nodes are marked optional so a server response that renders
 only one conditional or list branch does not require markers from the inactive
-branch. Repeated templates such as `For` rows reuse one template id;
+branch. Root, component and control-flow markers can anchor empty regions.
+Element and text markers still require matching targets, including optional
+markers present in the response. A module plan lists all component definitions.
+When it contains roots, at least one must be present. Definitions with no
+markers in this container are inactive. A child marker without its declared
+root is an error. Version 1 has no call graph, so it cannot distinguish an
+inactive definition from an instance stripped of all its markers.
+Repeated templates such as `For` rows reuse one template id;
 `hydratePlan()` invokes their handlers once per occurrence and supplies the
 occurrence index for selecting the matching server node.
 
