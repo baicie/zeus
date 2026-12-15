@@ -298,31 +298,6 @@ jobs:
       - name: Verify published create-zeus scaffold
         run: pnpm check:create-zeus-packed
 
-      # `check:create-zeus-packed` covers one template (`basic-ts`) through the
-      # packed CLI. It does not cover the template that consumes `@zeus-web/*`,
-      # and it does not open a browser.
-      #
-      # This is the whole-template registry gate the release was missing: every
-      # supported template, installed from the registry with no local tarball,
-      # no workspace link, no override and no edit to the generated manifest,
-      # then typechecked, built and driven in Chromium, Firefox and WebKit.
-      # Before it existed, `webc-consumer-ts` was only ever checked against
-      # candidate tarballs — never against what a user actually installs.
-      #
-      # It runs after publishing because that is the first moment every pin in
-      # every template can resolve. A template whose pin is still unpublished
-      # fails here, loudly, rather than being skipped.
-      - name: Verify every template against the published registry
-        run: pnpm check:create-zeus-registry --browsers chromium,firefox,webkit
-
-      - name: Preserve the registry template report
-        if: always()
-        uses: actions/upload-artifact@v4
-        with:
-          name: create-zeus-registry
-          path: temp/create-zeus-registry/report.json
-          if-no-files-found: warn
-
       - name: Verify npm dist-tags and provenance
         run: >-
           pnpm release:verify:dist-tags
@@ -419,9 +394,58 @@ jobs:
       - name: Install and execute published compiler
         run: pnpm release:smoke:compiler --version "${{ needs.release.outputs.version }}" --expected-platform-package @zeus-js/compiler-native-linux-x64-gnu
 
+  # UI can only lock the new Core packages once they are on npm. Keep the
+  # registry check independently retryable without publishing Core again.
+  registry-templates:
+    if: github.repository == 'baicie/zeus'
+    needs: release
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+
+      - name: Install pnpm
+        uses: pnpm/action-setup@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v5
+        with:
+          node-version-file: '.node-version'
+          cache: 'pnpm'
+
+      - name: Wait for the pinned UI package on npm
+        timeout-minutes: 60
+        run: |
+          UI_VERSION=$(node -p "require('./packages/create/create-zeus/templates/webc-consumer-ts/package.json').dependencies['@zeus-web/button']")
+          until [ "$(npm view "@zeus-web/button@$UI_VERSION" version --registry=https://registry.npmjs.org --prefer-online --fetch-retries=1)" = "$UI_VERSION" ]; do
+            echo "Waiting for @zeus-web/button@$UI_VERSION"
+            sleep 60
+          done
+
+      - name: Install deps
+        run: pnpm install --frozen-lockfile
+
+      - name: Install browsers
+        run: pnpm exec playwright install --with-deps --no-shell chromium firefox webkit
+
+      - name: Verify every template against the published registry
+        run: pnpm check:create-zeus-registry --browsers chromium,firefox,webkit
+
+      - name: Preserve the registry template report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: create-zeus-registry
+          path: temp/create-zeus-registry/report.json
+          if-no-files-found: warn
+
   github-release:
     if: github.repository == 'baicie/zeus'
-    needs: [release, compiler-registry-smoke]
+    needs: [release, compiler-registry-smoke, registry-templates]
     runs-on: ubuntu-latest
     permissions:
       contents: write

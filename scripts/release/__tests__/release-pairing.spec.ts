@@ -89,7 +89,27 @@ describe('refusals', () => {
     )
   })
 
-  it('rejects a UI version that differs from the Core version', () => {
+  it('accepts a later UI RC only on the same line with a pinned tree', () => {
+    const later = { uiVersion: '0.2.0-rc.1', uiSourceTreeSha: SHA }
+    expect(problemsFor(record(later))).toEqual([])
+    for (const override of [
+      { uiSourceTreeSha: undefined },
+      { uiSourceTreeSha: 'HEAD' },
+      { uiVersion: '0.3.0-rc.1' },
+      { uiVersion: '0.2.0-beta.1' },
+      { uiCommit: null, bootstrap: true },
+    ]) {
+      expect(problemsFor(record({ ...later, ...override }))).not.toEqual([])
+    }
+    expect(
+      problemsFor(
+        record({ ...later, coreVersion: '0.2.0-rc.2' }),
+        'v0.2.0-rc.2.json',
+      ),
+    ).not.toEqual([])
+  })
+
+  it('rejects a UI version on another line', () => {
     expect(problemsFor(record({ uiVersion: '0.1.0-beta.35' }))).toContainEqual(
       expect.stringContaining('must be one version'),
     )

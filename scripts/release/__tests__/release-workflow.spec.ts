@@ -369,7 +369,21 @@ describe('release workflows', () => {
       'utf8',
     )
 
-    expect(workflow).toContain('needs: [release, compiler-registry-smoke]')
+    const templates = workflow.slice(
+      workflow.indexOf('\n  registry-templates:\n'),
+      workflow.indexOf('\n  github-release:\n'),
+    )
+    expect(templates).toContain('needs: release')
+    expect(templates).toContain('npm view')
+    expect(templates.indexOf('npm view')).toBeLessThan(
+      templates.indexOf(
+        'pnpm check:create-zeus-registry --browsers chromium,firefox,webkit',
+      ),
+    )
+    expect(templates).not.toContain('--publishOnly')
+    expect(workflow).toContain(
+      'needs: [release, compiler-registry-smoke, registry-templates]',
+    )
     expect(workflow.indexOf('github-release:')).toBeGreaterThan(
       workflow.indexOf('compiler-registry-smoke:'),
     )

@@ -18,6 +18,7 @@
  * It never calls `npm publish`. The closest it gets is naming the command the
  * workflow would run, which is what the assertion checks.
  */
+import { execFileSync } from 'node:child_process'
 import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
@@ -151,6 +152,70 @@ function input(
 }
 
 describe('a simulated release', () => {
+  it('binds an independently numbered UI RC to its checkout and Core pins', () => {
+    const root = releaseTree()
+    const ui = path.join(root, 'temp/zeus-ui')
+    const records = path.join(root, 'meta/release/pairing')
+    fs.mkdirSync(ui, { recursive: true })
+    fs.mkdirSync(records, { recursive: true })
+    const git = (...args: string[]) =>
+      execFileSync('git', args, { cwd: ui, encoding: 'utf8' }).trim()
+    git('init', '-q')
+    const uiVersion = '0.2.0-rc.1'
+    function candidate(pin: string) {
+      fs.writeFileSync(
+        path.join(ui, 'package.json'),
+        JSON.stringify({
+          version: uiVersion,
+          dependencies: { '@zeus-js/zeus': pin },
+        }),
+      )
+      git('add', 'package.json')
+      git(
+        '-c',
+        'user.name=CI',
+        '-c',
+        'user.email=ci@example.test',
+        '-c',
+        'commit.gpgSign=false',
+        'commit',
+        '-qm',
+        'candidate',
+      )
+      const uiCommit = git('rev-parse', 'HEAD')
+      const record = {
+        schema: 'zeus.release-pairing/v1',
+        coreVersion: '0.2.0-rc.0',
+        uiCommit,
+        uiVersion,
+        uiSourceTreeSha: git('rev-parse', 'HEAD^{tree}'),
+        verifiedAt: '2026-11-16T00:00:00.000Z',
+      }
+      const file = path.join(records, 'v0.2.0-rc.0.json')
+      fs.writeFileSync(file, JSON.stringify(record))
+      return {
+        file,
+        record,
+        args: input({ root, uiCommit, uiVersions: { button: uiVersion } }),
+      }
+    }
+    const { args, record, file } = candidate('0.2.0-rc.0')
+    const verdict = (args: CollectAuthorizationInput) =>
+      collectReleaseAuthorization(args).result.verdict
+    expect(verdict(args)).not.toBe('REFUSED')
+    expect(verdict({ ...args, uiCommit: OTHER_SHA })).toBe('REFUSED')
+    expect(verdict({ ...args, uiVersions: {} })).toBe('REFUSED')
+    expect(verdict({ ...args, uiVersions: { button: args.version } })).toBe(
+      'REFUSED',
+    )
+    fs.writeFileSync(
+      file,
+      JSON.stringify({ ...record, uiSourceTreeSha: OTHER_SHA }),
+    )
+    expect(verdict(args)).toBe('REFUSED')
+    expect(verdict(candidate('0.1.0').args)).toBe('REFUSED')
+  })
+
   it('derives a legal version and dist-tag from the tag', () => {
     expect('v0.2.0-rc.0'.replace(/^v/, '')).toBe('0.2.0-rc.0')
     expect(distTagForVersion('0.2.0-rc.0')).toBe('rc')

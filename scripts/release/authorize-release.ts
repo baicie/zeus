@@ -25,6 +25,7 @@ import path from 'node:path'
 import process from 'node:process'
 import { parseArgs } from 'node:util'
 
+import { checkUiPairing } from '../check/check-ui-pairing'
 import { zeusFixedPackages } from '../release.config'
 import {
   evaluateBootstrapEligibility,
@@ -44,6 +45,7 @@ import {
   type AuthorizationFinding,
   type SupportingRun,
 } from './release-authorization'
+import { validatePairingRecord, type ReleasePairing } from './release-pairing'
 
 /**
  * Workflows whose success a release depends on.
@@ -117,6 +119,50 @@ function readCoreVersions(root: string): Record<string, string> {
   return versions
 }
 
+// Only the tagged record and a clean, matching checkout can establish a
+// different UI version. A CLI version argument alone is never evidence.
+function verifyRecordedUi(input: CollectAuthorizationInput) {
+  const file = path.join(
+    input.root,
+    'meta/release/pairing',
+    'v' + input.version + '.json',
+  )
+  if (!fs.existsSync(file)) return {}
+  const record = JSON.parse(fs.readFileSync(file, 'utf8')) as ReleasePairing
+  const problems = validatePairingRecord(record, file)
+  if (problems.length)
+    return { uiPairingProblem: problems.map(p => p.message).join(', ') }
+  if (record.bootstrap === true && input.bootstrap === true) return {}
+  if (
+    !record.uiCommit ||
+    record.uiCommit !== input.uiCommit ||
+    input.bootstrap
+  ) {
+    return {
+      uiPairingProblem:
+        'the supplied UI commit or bootstrap mode differs from the tagged pairing',
+    }
+  }
+  const checked = checkUiPairing({
+    uiRoot: path.join(input.root, 'temp/zeus-ui'),
+    coreVersion: input.version,
+    expectedUiCommit: record.uiCommit,
+    expectedUiVersion: record.uiVersion,
+    requireCommit: true,
+  })
+  if (checked.mismatches.length)
+    return { uiPairingProblem: checked.mismatches.join(', ') }
+  if (
+    record.uiSourceTreeSha &&
+    record.uiSourceTreeSha !== checked.uiSourceTreeSha
+  ) {
+    return {
+      uiPairingProblem: 'the UI checkout tree differs from the tagged pairing',
+    }
+  }
+  return { verifiedUiVersion: record.uiVersion }
+}
+
 /**
  * Assembles the authorisation input from the tree and the GitHub API.
  *
@@ -152,6 +198,7 @@ export function collectReleaseAuthorization(input: CollectAuthorizationInput): {
     isMainAncestor: ancestorOfMain(input.checkoutSha),
     coreVersions: readCoreVersions(input.root),
     uiVersions: input.uiVersions,
+    ...verifyRecordedUi(input),
     uiCommit: input.uiCommit,
     bootstrap: input.bootstrap,
     ...(input.bootstrapEligible === undefined
