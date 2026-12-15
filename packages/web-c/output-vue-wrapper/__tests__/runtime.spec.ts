@@ -164,8 +164,7 @@ describe('output-vue-wrapper runtime', () => {
     const { defineElement } =
       await import('../../../core/runtime-dom/src/defineElement')
     const { Slot } = await import('../../../core/runtime-dom/src/webComponents')
-    const { insertTracked } =
-      await import('../../../core/runtime-dom/src/insert')
+    const { insertTracked } = await import('@zeus-js/runtime-dom')
 
     const tagName = 'z-vue-slot-projection'
     defineElement(tagName, { shadow: false }, () => {

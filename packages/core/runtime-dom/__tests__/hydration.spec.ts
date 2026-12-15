@@ -255,6 +255,125 @@ describe('hydrate', () => {
     dispose()
   })
 
+  it('requires a rendered root and rejects orphaned child markers', () => {
+    const main = new JSDOM('<main></main>').window.document.querySelector(
+      'main',
+    )!
+    const plan = {
+      version: 1,
+      components: [1, 2].map(id => ({
+        id,
+        templateId: 'c' + id + '.root',
+        nodes: [
+          {
+            id: 'c' + id + '.root',
+            nodeId: id,
+            kind: 'root' as const,
+            optional: false,
+            bindings: [],
+          },
+          {
+            id: 'c' + id + '.t',
+            nodeId: 3,
+            kind: 'text' as const,
+            optional: false,
+            bindings: [],
+          },
+        ],
+      })),
+    }
+    expect(() => hydratePlan(main, plan, {})).toThrow(
+      'ZEUS_HYDRATION_MARKER_MISSING: c1.root',
+    )
+    main.innerHTML =
+      '<!--zeus:hydrate:c2.root--><!--zeus:hydrate:c2.t-->ok<!--zeus:hydrate:c1.t-->orphan'
+    expect(() => hydratePlan(main, plan, {})).toThrow(
+      'ZEUS_HYDRATION_MARKER_MISSING: c1.root',
+    )
+    main.innerHTML = '<!--zeus:hydrate:c2.root-->'
+    expect(() => hydratePlan(main, plan, {})).toThrow(
+      'ZEUS_HYDRATION_MARKER_MISSING: c2.t',
+    )
+  })
+
+  it('does not substitute the next occurrence for a damaged target', () => {
+    const main = new JSDOM(
+      '<main><!--zeus:hydrate:x--><!--zeus:hydrate:x--><button></button></main>',
+    ).window.document.querySelector('main')!
+    expect(() =>
+      hydratePlan(
+        main,
+        {
+          version: 1,
+          components: [
+            {
+              id: 1,
+              templateId: 'root',
+              nodes: [
+                {
+                  id: 'x',
+                  nodeId: 2,
+                  kind: 'element',
+                  optional: true,
+                  tagName: 'button',
+                  bindings: [],
+                },
+              ],
+            },
+          ],
+        },
+        {},
+      ),
+    ).toThrow('ZEUS_HYDRATION_TARGET_MISSING: x')
+  })
+
+  it('resolves only the requested occurrence of each repeated marker', () => {
+    const size = 100
+    const dom = new JSDOM(
+      '<main>' + '<!--zeus:hydrate:x-->x'.repeat(size) + '</main>',
+    )
+    const main = dom.window.document.querySelector('main')!
+    const reads = vi.spyOn(dom.window.Node.prototype, 'nextSibling', 'get')
+    try {
+      const dispose = hydratePlan(
+        main,
+        {
+          version: 1,
+          components: [
+            {
+              id: 1,
+              templateId: 'root',
+              nodes: [
+                {
+                  id: 'x',
+                  nodeId: 2,
+                  kind: 'text',
+                  optional: false,
+                  bindings: [{ id: 4, kind: 'text', once: false }],
+                },
+              ],
+            },
+          ],
+        },
+        {
+          4(context, _binding, node, occurrence) {
+            expect(context.node(node.id, undefined, occurrence)).toBe(
+              main.childNodes[2 * occurrence + 1],
+            )
+            if (!occurrence)
+              expect(() => context.node(node.id, undefined, size)).toThrow(
+                'ZEUS_HYDRATION_OCCURRENCE_MISSING',
+              )
+          },
+        },
+      )
+      expect(reads.mock.calls.length).toBeLessThanOrEqual(2 * size)
+      dispose()
+    } finally {
+      reads.mockRestore()
+    }
+  })
+
   it('skips compiler branch nodes that were not rendered on the server', () => {
     const dom = new JSDOM(
       '<main><!--zeus:hydrate:c1.root--><strong>rendered</strong></main>',

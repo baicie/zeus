@@ -1,10 +1,11 @@
 // packages/runtime-dom/src/slot.ts
 
+import { onScopeDispose } from '@zeus-js/signal/internal'
+
 import { moveNodeBefore } from './domMove'
 import { isRuntimeOwnedNode, registerLightDomHost } from './domOwnership'
 import { getCurrentHostContext } from './hostContext'
-import { insert } from './insert'
-import { insertTracked } from './range'
+import { insert, insertTracked } from './range'
 
 import type { JSXValue } from './types'
 
@@ -55,7 +56,7 @@ export function createLightDomProjection(
   host: HTMLElement,
   lightChildren: Node[],
 ): LightDomProjection {
-  const outlets: LightDomSlotOutlet[] = []
+  const outlets = new Set<LightDomSlotOutlet>()
   let observer: MutationObserver | undefined
   let unregisterHost: (() => void) | undefined
 
@@ -78,6 +79,10 @@ export function createLightDomProjection(
   }
 
   const reconcile = (): void => {
+    // A consumer may append or rename a child just before a branch switches.
+    // Disconnecting the observer would discard those pending mutations.
+    const pending = observer?.takeRecords()
+    if (pending?.length) collectMutations(pending)
     observer?.disconnect()
 
     const claimed = new Set<Node>()
@@ -108,7 +113,7 @@ export function createLightDomProjection(
     observe()
   }
 
-  const handleMutations = (records: MutationRecord[]): void => {
+  const collectMutations = (records: MutationRecord[]): boolean => {
     const added = new Set<Node>()
     const removed = new Set<Node>()
     let changed = false
@@ -146,7 +151,7 @@ export function createLightDomProjection(
       }
     }
 
-    if (changed) reconcile()
+    return changed
   }
 
   return {
@@ -166,7 +171,11 @@ export function createLightDomProjection(
         fallbackNodes: fallback ? insertTracked(fragment, fallback(), end) : [],
       }
 
-      outlets.push(outlet)
+      outlets.add(outlet)
+      onScopeDispose(() => {
+        outlets.delete(outlet)
+        if (observer) reconcile()
+      }, true)
       reconcile()
 
       return fragment
@@ -178,7 +187,9 @@ export function createLightDomProjection(
       if (!Observer) return
 
       unregisterHost = registerLightDomHost(host, lightChildren)
-      observer = new Observer(handleMutations)
+      observer = new Observer(records => {
+        if (collectMutations(records)) reconcile()
+      })
       observe()
     },
     disconnect() {

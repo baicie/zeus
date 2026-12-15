@@ -390,6 +390,36 @@ describe('compiler semantic matrix: target-specific semantics', () => {
 })
 
 describe('compiler semantic matrix: hydration plan', () => {
+  it.each([
+    ['empty Show', '<div><Show when={false}><b>yes</b></Show></div>'],
+    ['empty For', '<ul><For each={[]}>{row => <li>{row}</li>}</For></ul>'],
+    ['empty expression', '<div>{false && <em>ok</em>}</div>'],
+    ['empty root', '<Show when={false}><b>yes</b></Show>'],
+    [
+      'inactive component',
+      '<div><Show when={false}><Nested /></Show><i>after</i></div>',
+    ],
+  ])('adopts server markers for %s', async (name, jsx) => {
+    const source =
+      BUILTINS +
+      (name === 'inactive component'
+        ? 'const Nested = props => <b>{props.value}</b>\n'
+        : '') +
+      'export const App = () => ' +
+      jsx
+    const ssr = compileOk(source, 'ssr')
+    const render = await loadSSR(ssr.code, name)
+    const html = render({})
+    installJSDOM(jsdom)
+    const container = document.createElement('div')
+    container.innerHTML = html
+    const first = container.firstElementChild
+    const dispose = runtimeDOM.hydratePlan(container, ssr.hydrationPlan!, {})
+    expect(container.firstElementChild).toBe(first)
+    expect(container.innerHTML).toBe(html)
+    dispose()
+  })
+
   it('reconnects every planned binding to server HTML without replacing nodes', async () => {
     const source =
       BUILTINS +

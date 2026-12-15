@@ -55,6 +55,7 @@ declare global {
   interface Window {
     __ready: boolean
     __ssrRender: () => string
+    __adoptEmptyRegions: (automatic: boolean) => boolean
     __mount: (html: string) => { ok: boolean; error: string | null }
     __signals?: {
       setLabel: (value: string) => void
@@ -69,6 +70,7 @@ declare global {
 
 interface CompilerOutput {
   code: string
+  hydrationPlan?: unknown
   diagnostics: Array<{ code: string; message: string }>
 }
 
@@ -122,12 +124,28 @@ export function App(props) {
 }
 `
 
-function transform(target: 'dom' | 'ssr'): CompilerOutput {
+const EMPTY_REGIONS = `
+import { Show, For } from '@zeus-js/zeus'
+const Nested = props => <b>{props.value}</b>
+export const App = () => (
+  <section>
+    <div><Show when={false}><Nested /></Show></div>
+    <ul><For each={[]}>{row => <li>{row}</li>}</For></ul>
+    <div>{false && <em>hidden</em>}</div>
+  </section>
+)
+`
+
+function transform(
+  target: 'dom' | 'ssr',
+  source = SOURCE,
+  autoHydrate = true,
+): CompilerOutput {
   const compiler = require(
     path.join(root, 'packages/compiler/compiler/dist/compiler.cjs'),
   ) as { transformModule: (options: Record<string, unknown>) => CompilerOutput }
   const result = compiler.transformModule({
-    source: SOURCE,
+    source,
     filename: 'app.tsx',
     target,
     runtimeModule:
@@ -141,7 +159,7 @@ function transform(target: 'dom' | 'ssr'): CompilerOutput {
     // ZEUS_HYDRATION_REGION_UNTERMINATED. The existing
     // `auto-hydration.spec.ts` passes `autoHydrate: true` to both for this
     // reason.
-    autoHydrate: true,
+    autoHydrate,
   })
   assert.equal(
     result.diagnostics.length,
@@ -154,6 +172,8 @@ function transform(target: 'dom' | 'ssr'): CompilerOutput {
 
 const ssr = transform('ssr')
 const dom = transform('dom')
+const emptyPlan = transform('ssr', EMPTY_REGIONS, false)
+assert.ok(emptyPlan.hydrationPlan)
 
 const read = (relative: string) =>
   fs.readFile(path.join(root, relative), 'utf8')
@@ -170,6 +190,9 @@ const modules: Record<string, string> = {
   '/signal-internal.js': await read('packages/core/signal/dist/internal.js'),
   '/shared.js': await read('packages/core/shared/dist/shared.esm-bundler.js'),
   '/modules/ssr.js': ssr.code,
+  '/modules/empty-plan.js': emptyPlan.code,
+  '/modules/empty-server.js': transform('ssr', EMPTY_REGIONS).code,
+  '/modules/empty-client.js': transform('dom', EMPTY_REGIONS).code,
   // The DOM module exports `signals` as well as `App`, so the page can drive
   // the same signal instances the compiled bindings read.
   '/modules/dom.js': dom.code,
@@ -196,6 +219,23 @@ const page = `<!doctype html>
 <div id="server"></div>
 <script type="module">
 import * as harness from '/harness.js'
+import { hydratePlan, render } from '@zeus-js/runtime-dom'
+import { renderToString } from '@zeus-js/runtime-ssr'
+import { App as Planned } from '/modules/empty-plan.js'
+import { App as Server } from '/modules/empty-server.js'
+import { App as Client } from '/modules/empty-client.js'
+window.__adoptEmptyRegions = automatic => {
+  const root = document.getElementById('server')
+  root.innerHTML = renderToString(automatic ? Server : Planned)
+  const section = root.querySelector('section')
+  const dispose = automatic
+    ? render(Client, root, { hydrate: true })
+    : hydratePlan(root, ${JSON.stringify(emptyPlan.hydrationPlan)}, {})
+  const adopted = !!section && root.querySelector('section') === section &&
+    section.children.length === 3 && !section.querySelector('b, li, em')
+  dispose()
+  return adopted
+}
 window.__signals = harness.signals
 window.__ssrRender = harness.render_
 window.__mount = harness.mount
@@ -241,6 +281,20 @@ async function mount(tab: Page): Promise<void> {
 }
 
 const checks: Array<{ name: string; run: (tab: Page) => Promise<void> }> = [
+  {
+    name: 'explicit and automatic hydration adopt empty regions and inactive components',
+    async run(tab) {
+      await open(tab)
+      assert.equal(
+        await tab.evaluate(() => window.__adoptEmptyRegions(false)),
+        true,
+      )
+      assert.equal(
+        await tab.evaluate(() => window.__adoptEmptyRegions(true)),
+        true,
+      )
+    },
+  },
   {
     name: 'the server HTML is what the client adopts',
     async run(tab) {

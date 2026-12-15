@@ -5,6 +5,7 @@ import { fileURLToPath } from 'node:url'
 
 import { describe, expect, it } from 'vitest'
 
+import { findWorkspacePackages } from '../../../../scripts/shared/utils'
 import { scaffold } from '../src/scaffold'
 
 const repositoryRoot = fileURLToPath(new URL('../../../../', import.meta.url))
@@ -18,14 +19,11 @@ const coreVersion = (
     version: string
   }
 ).version
-const vitePluginVersion = (
-  JSON.parse(
-    readFileSync(
-      join(repositoryRoot, 'packages/tooling/vite-plugin/package.json'),
-      'utf8',
-    ),
-  ) as { version: string }
-).version
+const vitePluginVersion = findWorkspacePackages().find(
+  pkg => pkg.name === '@zeus-js/vite-plugin',
+)?.packageJson.version
+if (typeof vitePluginVersion !== 'string')
+  throw new Error('Missing workspace @zeus-js/vite-plugin version')
 
 describe('create-zeus scaffold', () => {
   it('creates basic-ts project', async () => {
