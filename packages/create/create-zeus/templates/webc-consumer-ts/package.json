@@ -10,7 +10,7 @@
     "check": "tsc --noEmit"
   },
   "dependencies": {
-    "@zeus-web/button": "0.2.0-rc.12"
+    "@zeus-web/button": "0.2.0-rc.13"
   },
   "devDependencies": {
     "typescript": "^6.0.3",

@@ -669,6 +669,14 @@ UI 版本和完整 UI 提交 SHA，并同步模板。该文件只对指定的 Co
 其他版本优先使用各自的 `meta/release/pairing/v<Core 版本>.json`，缺少配对时按
 Core 同版本校验。正式发布预检仍使用标签内的原始配对记录。
 
+若 UI 已使用本次 Core 的 RC 序号，可配对同一主、次、补丁版本下序号更大的 UI RC。
+配对记录须同时固定 UI 提交和 `uiSourceTreeSha`。发布授权会重新核验干净检出、
+源码树、UI 版本和各包声明的 Core 精确依赖。无配对的 bootstrap 不适用这条例外。
+
+Core 发布后，UI 才能从 npm 生成最终锁文件。`registry-templates` 任务最多等待
+60 分钟，直到模板指定的 UI 包可安装，再运行全部模板的三浏览器验收。超时或失败后
+只重试失败的验收任务。验收和编译器安装测试全部通过后才能创建 GitHub Release。
+
 CI 在写入候选包覆盖之前核对 UI 提交、版本和 Core 依赖，安装时强制检查模板版本。
 模板检查默认从 npm 官方源复核，避免本机镜像尚未同步传递依赖时出现 `ETARGET`。
 如需验证指定源，`check:create-zeus`、`check:template-dependencies` 和 Canary 的 UI
