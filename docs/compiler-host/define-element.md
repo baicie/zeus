@@ -4,6 +4,12 @@
 
 ## Signature
 
+The direct and lazy hosts release their render scope on disconnect, including
+when a synchronous setup event removes the host. A reconnect waits for the
+interrupted setup to finish cleanup. The low-level
+`createCustomElementMountLifecycle().connect()` returns the current mount or
+`undefined` if the connection is interrupted or another connect is in progress.
+
 ```tsx
 defineElement<TProps, THost, TEmits>(
   tag: string,

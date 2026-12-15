@@ -30,7 +30,7 @@ export interface CustomElementMount {
 }
 
 export interface CustomElementMountLifecycle<M extends CustomElementMount> {
-  connect(): M
+  connect(): M | undefined
   disconnect(): void
   current(): M | undefined
 }
@@ -129,23 +129,43 @@ export function createCustomElementMountLifecycle<M extends CustomElementMount>(
   mount: () => M,
 ): CustomElementMountLifecycle<M> {
   let mounted: M | undefined
+  let updating = false
+  let connected = false
+  let generation = 0
+
+  // Both setup and cleanup can synchronously detach or reconnect the host.
+  // Serialize writes to its render target and discard interrupted mounts.
+  function reconcile(): M | undefined {
+    if (updating) return
+    if (connected && mounted?.active) return mounted
+    updating = true
+    try {
+      const previous = mounted
+      mounted = undefined
+      previous?.dispose()
+      while (connected) {
+        const start = generation
+        const next = mount()
+        if (start === generation) {
+          mounted = next
+          return next
+        }
+        next.dispose()
+      }
+    } finally {
+      updating = false
+    }
+  }
 
   return {
     connect() {
-      // A parent scope can dispose a projected child before its queued custom
-      // element reactions run. Such a mount must not survive an internal move.
-      if (mounted && !mounted.active) {
-        const stale = mounted
-        mounted = undefined
-        stale.dispose()
-      }
-      mounted ??= mount()
-      return mounted
+      connected = true
+      return reconcile()
     },
     disconnect() {
-      const current = mounted
-      mounted = undefined
-      current?.dispose()
+      connected = false
+      generation++
+      reconcile()
     },
     current() {
       return mounted

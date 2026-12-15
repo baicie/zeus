@@ -971,6 +971,41 @@ describe('eager and lazy custom element adapters', () => {
     expect(deserialize).not.toHaveBeenCalled()
   })
 
+  it.each([false, true])(
+    'releases a lazy mount interrupted in setup (immediate reconnect=%s)',
+    async immediate => {
+      const tagName = createTag('interrupt')
+      const cleanup = vi.fn()
+      let count = 0
+      const Definition = defineElement(
+        createTag('definition'),
+        {},
+        (_, { host }) => {
+          onCleanup(cleanup)
+          if (++count === 1) {
+            host.remove()
+            if (immediate) document.body.append(host)
+          }
+          return String(count)
+        },
+      )
+      bootstrapLazy([
+        { tagName, props: [], load: async () => createLazyModule(Definition) },
+      ])
+      const host = document.createElement(tagName) as AdapterElement
+      document.body.append(host)
+      await expect(host.componentOnReady?.()).rejects.toThrow(
+        'ZEUS_WC_DISCONNECTED_BEFORE_READY',
+      )
+      expect(cleanup).toHaveBeenCalledTimes(1)
+      if (!immediate) document.body.append(host)
+      await host.componentOnReady?.()
+      expect(host.textContent).toBe('2')
+      host.remove()
+      expect(cleanup).toHaveBeenCalledTimes(2)
+    },
+  )
+
   it('does not mount detached pending hosts and mounts once on rapid reconnect', async () => {
     const eagerTag = createTag('race-definition')
     const lazyTag = createTag('race-lazy')

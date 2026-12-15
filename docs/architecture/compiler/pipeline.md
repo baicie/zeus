@@ -58,11 +58,6 @@ crates/zeus_compiler/src/
 | `analysis`        | `ir`、`support::hydration`、`support::html`    | `codegen`、`lower`、`passes`    |
 | `codegen`         | `ir`、`support`、`analysis`、`stage_contracts` | `lower`、`passes`               |
 | `stage_contracts` | 仅 `oxc_span::Span`                            | 任何阶段                        |
-| `lower`           | `ir`、`support`、`stage_contracts`             | `codegen`、`analysis`、`passes` |
-| `passes`          | `ir`、`support::hmr`、`support::html`          | `codegen`、`lower`、`analysis`  |
-| `analysis`        | `ir`、`support::hydration`、`support::html`    | `codegen`、`lower`、`passes`    |
-| `codegen`         | `ir`、`support`、`analysis`、`stage_contracts` | `lower`、`passes`               |
-| `stage_contracts` | 仅 `oxc_span::Span`                            | 任何阶段                        |
 
 这些依赖已用 `grep -h '^use crate::'` 逐模块核对，不是设计意图的转述。
 
@@ -100,8 +95,12 @@ codegen::emit_ssr_module  |  codegen::emit_module
 
 要点：
 
-- **Hydration 计划在发射之前算好**，由 `analysis` 产出、`codegen` 消费。
-  emitter 不再自己遍历 IR 推导 hydration 标记。
+- **水合计划描述整个模块。** `analysis` 在发射前从 IR 生成计划，流水线在发射后将
+  计划附到结果上。DOM 和 SSR 发射器直接读取 IR，与分析阶段共用
+  `support/hydration.rs` 的标记 ID 格式。运行时按实际出现的组件根匹配定义，
+  允许区域锚点的内容为空，元素和文本标记仍须有对应目标。
+  [编译器语义矩阵](../../../packages/compiler/compiler/__tests__/semantic-matrix-runtime.spec.ts)
+  用实际 SSR 输出验证计划与 DOM 的对应关系。
 - **HMR 重写在 `passes/hmr.rs`**，`codegen` 只按计划发射 `emit_hmr_*`。
 - **阶段顺序在 `pipeline.rs`**（R19 起）。`transform_module` 只是
   `pipeline::run(options)` 的一行委托。早退的三种结果形状有名字：
@@ -118,10 +117,10 @@ codegen::emit_ssr_module  |  codegen::emit_module
 
 ## 3. 两个宿主
 
-| 宿主   | 包                                  | 绑定方式     |
-| ------ | ----------------------------------- | ------------ |
-| Node   | `packages/compiler/compiler-native` | napi         |
-| 浏览器 | `packages/compiler/compiler-wasm`   | wasm-bindgen |
+| 宿主   | 包                                  | 绑定方式          |
+| ------ | ----------------------------------- | ----------------- |
+| Node   | `packages/compiler/compiler-native` | napi              |
+| 浏览器 | `packages/compiler/compiler-wasm`   | 线性内存传递 JSON |
 
 两者都编译同一个 `zeus_compiler` crate，调用同一个 `transform_module`。
 **不得为某一侧复制编译逻辑。** 任何一侧的行为差异都是缺陷。
@@ -135,8 +134,8 @@ WASM 侧的 `.wasm` 产物不入库（`.gitignore` 已排除），由
 
 | 机制     | 位置                      | 覆盖                                                                               |
 | -------- | ------------------------- | ---------------------------------------------------------------------------------- |
-| 黄金基线 | `tests/golden.rs`         | 45 个 fixture，比对 code / map / diagnostics / hydrationPlan / hmrPlan，**字节级** |
-| 边界测试 | `tests/boundaries.rs`     | 26 项，含每条边界的负向注入                                                        |
+| 黄金基线 | `tests/golden.rs`         | 46 个 fixture，比对 code / map / diagnostics / hydrationPlan / hmrPlan，**字节级** |
+| 边界测试 | `tests/boundaries.rs`     | 覆盖阶段依赖，含每条边界的负向注入                                                 |
 | 状态隔离 | `tests/lowering_state.rs` | 11 项，跨模块状态泄漏、节点 ID 分配、作用域平衡                                    |
 
 `ZEUS_UPDATE_GOLDEN=1` 只在**确认变更有意**时使用，且必须在提交信息里说明原因。

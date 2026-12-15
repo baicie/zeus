@@ -328,8 +328,8 @@ export function event<Detail = unknown>(
 }
 
 /**
- * Persisted mount state for a lazy-loaded element.
- * Used across disconnect/reconnect cycles to avoid re-capturing
+ * Persisted mount state shared by direct and lazy elements.
+ * Used across disconnect/reconnect cycles to avoid re-parsing SSR
  * light DOM children or re-attaching shadow roots.
  */
 export interface ElementDefinitionMountState {
@@ -432,9 +432,7 @@ export function defineElement<
     private readonly internals?: ElementInternals
     private readonly setupContext: DefineElementContext<E, Emits>
     private readonly mountLifecycle: CustomElementMountLifecycle<CustomElementMount>
-    private target?: Element | ShadowRoot
-    private lightChildren: Node[] = []
-    private capturedLightChildren = false
+    private readonly mountState: ElementDefinitionMountState = {}
     private readonly attributeProps = new Set<string>()
     private readonly reflectingAttrs = new Set<string>()
     private readonly preUpgradeAttributes = new Map<string, string>()
@@ -469,15 +467,16 @@ export function defineElement<
       }
 
       this.mountLifecycle = createCustomElementMountLifecycle(() =>
-        this.mountElement(),
+        mountHost(definition, this.props, this.setupContext, this.mountState),
       )
     }
 
     connectedCallback(): void {
       // Projection can detach a host before its queued connected reaction runs.
       if (this.isConnected === false) return
-      this.mountLifecycle.connect()
-      emitCustomElementDevtoolsEvent('custom-element:connect', this)
+      if (this.mountLifecycle.connect()) {
+        emitCustomElementDevtoolsEvent('custom-element:connect', this)
+      }
     }
 
     disconnectedCallback(): void {
@@ -501,88 +500,6 @@ export function defineElement<
 
       this.mountLifecycle.disconnect()
       this.mountLifecycle.connect()
-    }
-
-    private mountElement(): CustomElementMount {
-      const shadow = options.shadow ?? false
-      const mode = shadow ? 'shadow' : 'light'
-
-      if (mode === 'light') {
-        if (!this.capturedLightChildren) {
-          // An SSR Light DOM host carries explicit markers that separate its
-          // internal content from consumer children. They are the only accepted
-          // evidence; without them every existing child is a consumer child.
-          const ssrChildren = takeSSRLightDomChildren(this)
-          this.lightChildren = ssrChildren ?? Array.from(this.childNodes)
-          this.capturedLightChildren = true
-        } else {
-          // Disconnect returns the live consumer nodes to the host. Recapture
-          // them so children added or removed while disconnected are honored
-          // by the new projection instead of a stale capture.
-          this.lightChildren = Array.from(this.childNodes)
-        }
-      }
-
-      const projection =
-        mode === 'light'
-          ? createLightDomProjection(this, this.lightChildren)
-          : undefined
-
-      // Create an owner and inject context values from the DOM tree.
-      const owner = createOwner()
-
-      for (const context of options.consumes ?? []) {
-        const resolved = resolveDOMContext(this, context as Context<unknown>)
-
-        if (resolved.found) {
-          owner.provides.set(context.id, resolved.value)
-        } else if (context.hasDefaultValue) {
-          owner.provides.set(context.id, context.defaultValue)
-        }
-      }
-
-      const target = this.resolveRenderTarget(shadow)
-
-      const hostContext: HostRenderContext = {
-        host: this,
-        mode,
-        lightChildren: this.lightChildren,
-        projection,
-      }
-
-      // Declared styles mount before component content, matching the order a
-      // server-rendered DSD template uses.
-      const styleNodes = mountStyles(target, options.styles, options.styleNonce)
-
-      const dispose = renderWithPreservedNodes(
-        () =>
-          runWithOwner(owner, () =>
-            withHostContext(hostContext, () => {
-              syncFormValue(this.props, this.setupContext, options.form)
-              return setup(this.props as Readonly<P>, this.setupContext)
-            }),
-          ),
-        target,
-        {
-          owner,
-          ownsOwner: true,
-          // Injected styles are framework-owned: they must sit before the
-          // content and be removed on disconnect, unlike consumer children.
-          ownedNodes: styleNodes,
-        },
-        mode === 'light' ? this.lightChildren : [],
-      )
-
-      projection?.connect()
-
-      return {
-        get active() {
-          return dispose.active
-        },
-        dispose() {
-          disposeMountedElement(projection, dispose)
-        },
-      }
     }
 
     formAssociatedCallback(form: HTMLFormElement | null): void {
@@ -624,23 +541,6 @@ export function defineElement<
       this.propStore.set(def.name, coerceCustomElementAttribute(def, newValue))
     }
 
-    private resolveRenderTarget(
-      shadow: boolean | ShadowRootInit,
-    ): Element | ShadowRoot {
-      if (this.target) return this.target
-
-      if (!shadow) {
-        this.target = this
-        return this.target
-      }
-
-      this.target = this.attachShadow(
-        typeof shadow === 'object' ? shadow : { mode: 'open' },
-      )
-
-      return this.target
-    }
-
     _writePropFromProperty(key: string, value: unknown): void {
       const def = propDefs.find(item => item.name === key)
 
@@ -677,47 +577,17 @@ export function getElementDefinition(
   return definition
 }
 
-export function mountElementDefinition(
-  ctor: CustomElementConstructor,
-  host: HTMLElement,
-  initialValues: Map<string, unknown> = new Map(),
-  mountState: ElementDefinitionMountState = {},
-): MountedElementDefinition {
-  const definition = getElementDefinition(ctor)
-  const { options, setup, propDefs } = definition
-  const propStore = createPropStore(propDefs)
-
-  applyPropDefaults(propStore, propDefs, initialValues)
-
-  for (const def of propDefs) {
-    if (initialValues.has(def.name)) {
-      propStore.set(def.name, initialValues.get(def.name))
-      continue
-    }
-
-    /**
-     * Sync real definition defaults (e.g. factory defaults like `default: () => []`)
-     * back to the lazy host value map so that `element.propName` returns the
-     * correct default value rather than undefined.
-     */
-    initialValues.set(def.name, propStore.get(def.name))
-  }
-
-  for (const def of propDefs) {
-    if (
-      def.reflect &&
-      def.serialize &&
-      !mountState.attributeProps?.has(def.name)
-    ) {
-      reflectCustomElementProperty(
-        host,
-        def,
-        propStore.get(def.name),
-        mountState.reflectingAttrs,
-      )
-    }
-  }
-
+function mountHost<
+  P extends object,
+  E extends HTMLElement,
+  Emits extends EmitsOptions,
+>(
+  { options, setup }: ZeusElementDefinition<P, E, Emits>,
+  props: Readonly<P>,
+  setupContext: DefineElementContext<E, Emits>,
+  mountState: ElementDefinitionMountState,
+): CustomElementMount {
+  const { host } = setupContext
   const shadow = options.shadow ?? false
   const mode = shadow ? 'shadow' : 'light'
 
@@ -761,6 +631,79 @@ export function mountElementDefinition(
     projection,
   }
 
+  const styleNodes = mountStyles(target, options.styles, options.styleNonce)
+
+  const dispose = renderWithPreservedNodes(
+    () =>
+      runWithOwner(owner, () =>
+        withHostContext(hostContext, () => {
+          syncFormValue(props, setupContext, options.form)
+          return setup(props, setupContext)
+        }),
+      ),
+    target,
+    {
+      owner,
+      ownsOwner: true,
+      // Injected styles are framework-owned: they must sit before the content
+      // and be removed on disconnect, unlike consumer children.
+      ownedNodes: styleNodes,
+    },
+    mode === 'light' ? lightChildren : [],
+  )
+
+  projection?.connect()
+  return {
+    get active() {
+      return dispose.active
+    },
+    dispose() {
+      disposeMountedElement(projection, dispose)
+    },
+  }
+}
+
+export function mountElementDefinition(
+  ctor: CustomElementConstructor,
+  host: HTMLElement,
+  initialValues: Map<string, unknown> = new Map(),
+  mountState: ElementDefinitionMountState = {},
+): MountedElementDefinition {
+  const definition = getElementDefinition(ctor)
+  const { options, propDefs } = definition
+  const propStore = createPropStore(propDefs)
+
+  applyPropDefaults(propStore, propDefs, initialValues)
+
+  for (const def of propDefs) {
+    if (initialValues.has(def.name)) {
+      propStore.set(def.name, initialValues.get(def.name))
+      continue
+    }
+
+    /**
+     * Sync real definition defaults (e.g. factory defaults like `default: () => []`)
+     * back to the lazy host value map so that `element.propName` returns the
+     * correct default value rather than undefined.
+     */
+    initialValues.set(def.name, propStore.get(def.name))
+  }
+
+  for (const def of propDefs) {
+    if (
+      def.reflect &&
+      def.serialize &&
+      !mountState.attributeProps?.has(def.name)
+    ) {
+      reflectCustomElementProperty(
+        host,
+        def,
+        propStore.get(def.name),
+        mountState.reflectingAttrs,
+      )
+    }
+  }
+
   const exposedMethods = mountState.exposedMethods
   if (exposedMethods) {
     for (const key of Object.keys(exposedMethods)) delete exposedMethods[key]
@@ -777,28 +720,12 @@ export function mountElementDefinition(
 
   mountState.internals = setupContext.internals
 
-  const styleNodes = mountStyles(target, options.styles, options.styleNonce)
-
-  const dispose = renderWithPreservedNodes(
-    () =>
-      runWithOwner(owner, () =>
-        withHostContext(hostContext, () => {
-          syncFormValue(propStore.props, setupContext, options.form)
-          return setup(propStore.props, setupContext)
-        }),
-      ),
-    target,
-    {
-      owner,
-      ownsOwner: true,
-      // Injected styles are framework-owned: they must sit before the content
-      // and be removed on disconnect, unlike consumer children.
-      ownedNodes: styleNodes,
-    },
-    mode === 'light' ? lightChildren : [],
+  const mounted = mountHost(
+    definition,
+    propStore.props,
+    setupContext,
+    mountState,
   )
-
-  projection?.connect()
   emitCustomElementDevtoolsEvent(
     'custom-element:connect',
     host,
@@ -808,7 +735,7 @@ export function mountElementDefinition(
 
   return {
     get active() {
-      return dispose.active
+      return mounted.active
     },
     propertyChanged({ name, value }) {
       propStore.set(name, value)
@@ -833,7 +760,7 @@ export function mountElementDefinition(
 
     dispose() {
       try {
-        disposeMountedElement(projection, dispose)
+        mounted.dispose()
       } finally {
         if (!devtoolsDisconnected) {
           devtoolsDisconnected = true

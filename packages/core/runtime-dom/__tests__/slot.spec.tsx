@@ -1,8 +1,14 @@
+import { createSignal } from '@zeus-js/signal'
 import { JSDOM } from 'jsdom'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 
-import { Slot, defineElement } from '../src'
-import { createSlot, insertTracked } from '../src'
+import {
+  Slot,
+  createSlot,
+  defineElement,
+  insertTracked,
+  mountShow,
+} from '../src'
 
 let uid = 0
 
@@ -466,6 +472,69 @@ describe('Slot', () => {
 
     expect(el.querySelector('[data-role="fallback"]')).not.toBeNull()
     expect(el.querySelector('[data-role="runtime"]')).not.toBeNull()
+  })
+
+  it('returns consumer nodes to live outlets when a Show branch is replaced', async () => {
+    const [visible, toggle] = createSignal(true)
+    const tag = createTag('branch')
+    defineElement(tag, { shadow: false }, () => {
+      const wrapper = document.createElement('div')
+      const anchor = document.createComment('')
+      wrapper.append(anchor)
+      mountShow(wrapper, anchor, visible, () => {
+        const main = document.createElement('main')
+        insertTracked(main, Slot({}))
+        insertTracked(main, Slot({ name: 'title' }))
+        return main
+      })
+      return wrapper
+    })
+    const host = document.createElement(tag)
+    const text = document.createTextNode('A')
+    const title = document.createElement('b')
+    title.slot = 'title'
+    title.textContent = 'B'
+    host.append(text, title)
+    document.body.append(host)
+    for (let i = 0; i < 3; i++) {
+      toggle(false)
+      await nextFrame()
+      expect(host.querySelector('main')).toBeNull()
+      toggle(true)
+      await nextFrame()
+      const main = host.querySelector('main')!
+      expect(main.contains(text)).toBe(true)
+      expect(main.querySelector('b')).toBe(title)
+    }
+    host.append('C')
+    await nextFrame()
+    expect(host.textContent).toBe('ACB')
+    host.remove()
+    expect(host.textContent).toBe('ABC')
+  })
+
+  it('transfers a direct branch slot to the next live outlet without losing pending additions', async () => {
+    const [visible, toggle] = createSignal(true)
+    const tag = createTag('transfer')
+    defineElement(tag, {}, () => {
+      const wrapper = document.createElement('div')
+      const anchor = document.createComment('')
+      wrapper.append(anchor)
+      mountShow(wrapper, anchor, visible, () => Slot({}))
+      const aside = document.createElement('aside')
+      insertTracked(aside, Slot({ children: 'fallback' }))
+      wrapper.append(aside)
+      return wrapper
+    })
+    const host = document.createElement(tag)
+    host.append('A')
+    document.body.append(host)
+    expect(host.querySelector('aside')?.textContent).toBe('fallback')
+    host.append('B')
+    toggle(false)
+    await nextFrame()
+    expect(host.querySelector('aside')?.textContent).toBe('AB')
+    host.remove()
   })
 
   it('assigns duplicate light DOM slots to the first matching outlet', async () => {

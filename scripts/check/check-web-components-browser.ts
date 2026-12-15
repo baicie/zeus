@@ -60,6 +60,7 @@ declare global {
     __fixture?: {
       mounts: number
       cleanups: number
+      effects: number
       connects: number
       disconnects: number
       attributeChanges: string[]
@@ -74,7 +75,7 @@ interface CompilerOutput {
 }
 
 /**
- * The fixture. It defines two custom elements:
+ * The fixture defines shadow and light cards, plus a conditional slot host.
  *
  *   `z-shadow-card`   Shadow DOM, a named slot and a default slot, one String
  *                     prop and one Number prop, both reflecting.
@@ -86,6 +87,7 @@ interface CompilerOutput {
 const SOURCE = `
 import {
   Host,
+  Show,
   Slot,
   createEffect,
   defineElement,
@@ -95,6 +97,7 @@ import {
 const state = (globalThis.__fixture ??= {
   mounts: 0,
   cleanups: 0,
+  effects: 0,
   connects: 0,
   disconnects: 0,
   attributeChanges: [],
@@ -110,7 +113,7 @@ defineElement(
       active: Boolean,
     },
   },
-  props => {
+  (props, { host }) => {
     state.mounts += 1
     state.connects += 1
     // The cleanup must run when the element disconnects. Without registering
@@ -118,10 +121,12 @@ defineElement(
     // matter what the element lifecycle did.
     createEffect(() => {
       props.title
+      state.effects += 1
     })
     onCleanup(() => {
       state.cleanups += 1
     })
+    host.dispatchEvent(new Event('setup-ready'))
     return (
       <Host class="card">
         <h2 id="heading">{props.title}</h2>
@@ -140,12 +145,17 @@ defineElement(
     shadow: false,
     props: { title: String },
   },
-  props => {
+  (props, { host }) => {
     state.mounts += 1
     state.connects += 1
+    createEffect(() => {
+      props.title
+      state.effects += 1
+    })
     onCleanup(() => {
       state.cleanups += 1
     })
+    host.dispatchEvent(new Event('setup-ready'))
     return (
       <Host class="light">
         <h2 id="light-heading">{props.title}</h2>
@@ -155,6 +165,14 @@ defineElement(
     )
   },
 )
+
+defineElement('z-switch-card', { shadow: false, props: { count: Number } }, props => (
+  <Host>
+    <Show when={props.count > 0}>
+      <section><input /><Slot name="heading" /><Slot /></section>
+    </Show>
+  </Host>
+))
 
 window.__fixture = state
 window.__ready = true
@@ -291,6 +309,81 @@ const outcomes = await runAcrossEngines({
         })
       }
     }
+
+    for (const tag of ['z-light-card', 'z-shadow-card']) {
+      await check(
+        tag + ' releases an interrupted setup before reconnection',
+        async () => {
+          await open(tab)
+          const evidence = await tab.evaluate(name => {
+            const state = window.__fixture!
+            const host = document.createElement(name)
+            host.addEventListener('setup-ready', () => host.remove(), {
+              once: true,
+            })
+            document.body.append(host)
+            host.setAttribute('title', 'offline')
+            const afterRemoval = [state.cleanups, state.effects]
+            document.body.append(host)
+            host.remove()
+            return {
+              afterRemoval,
+              mounts: state.mounts,
+              cleanups: state.cleanups,
+            }
+          }, tag)
+          assert.deepEqual(evidence, {
+            afterRemoval: [1, 1],
+            mounts: 2,
+            cleanups: 2,
+          })
+        },
+      )
+    }
+
+    await check(
+      'Show preserves edits and reassigns both slots on remount',
+      async () => {
+        await open(tab)
+        const evidence = await tab.evaluate(async () => {
+          const host = document.createElement('z-switch-card')
+          const body = document.createTextNode('body')
+          const heading = document.createElement('b')
+          heading.slot = 'heading'
+          host.append(body, heading)
+          host.setAttribute('count', '1')
+          document.body.append(host)
+          const field = host.querySelector('input')!
+          field.focus()
+          field.value = 'draft'
+          host.setAttribute('count', '2')
+          const preserved =
+            document.activeElement === field &&
+            host.querySelector('input') === field &&
+            field.value === 'draft'
+          host.setAttribute('count', '0')
+          await Promise.resolve()
+          const hidden = !host.querySelector('section')
+          host.setAttribute('count', '1')
+          const extra = document.createTextNode('extra')
+          host.append(extra)
+          await Promise.resolve()
+          const section = host.querySelector('section')!
+          return {
+            preserved,
+            hidden,
+            projected: [body, heading, extra].every(node =>
+              section.contains(node),
+            ),
+          }
+        })
+        assert.deepEqual(evidence, {
+          preserved: true,
+          hidden: true,
+          projected: true,
+        })
+      },
+    )
 
     await check('a custom element renders into a shadow root', async () => {
       await open(tab)

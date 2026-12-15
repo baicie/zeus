@@ -1032,6 +1032,79 @@ describe('defineElement', () => {
     expect(el.textContent).toContain('slot content')
   })
 
+  it.each([false, true])(
+    'disposes a host removed by a setup event (shadow=%s)',
+    shadow => {
+      const tag = createTag('remove-in-setup')
+      const [read, write] = createSignal(0)
+      const seen: number[] = []
+      const cleanup = vi.fn()
+      defineElement(tag, { shadow }, (_, { host }) => {
+        onCleanup(cleanup)
+        createEffect(() => {
+          seen.push(read())
+        })
+        host.dispatchEvent(new Event('ready'))
+        return document.createElement('input')
+      })
+      const host = document.createElement(tag)
+      host.addEventListener('ready', () => host.remove(), { once: true })
+      document.body.append(host)
+      write(1)
+      expect(cleanup).toHaveBeenCalledTimes(1)
+      expect(seen).toEqual([0])
+      document.body.append(host)
+      expect(seen).toEqual([0, 1])
+      host.remove()
+      expect(cleanup).toHaveBeenCalledTimes(2)
+    },
+  )
+
+  it('finishes releasing the first render before a synchronous reconnection', () => {
+    const tag = createTag('reinsert-in-setup')
+    const events: string[] = []
+    defineElement(tag, {}, (_, { host }) => {
+      events.push('setup')
+      onCleanup(() => {
+        events.push('cleanup')
+      })
+      host.dispatchEvent(new Event('ready'))
+      return document.createElement('input')
+    })
+    const host = document.createElement(tag)
+    host.addEventListener(
+      'ready',
+      () => {
+        host.remove()
+        document.body.append(host)
+      },
+      { once: true },
+    )
+    document.body.append(host)
+    expect(events).toEqual(['setup', 'cleanup', 'setup'])
+    expect(host.childElementCount).toBe(1)
+    host.remove()
+    expect(events).toEqual(['setup', 'cleanup', 'setup', 'cleanup'])
+  })
+
+  it('does not clear the replacement render when a cleanup reconnects the host', () => {
+    const tag = createTag('reinsert-in-cleanup')
+    let mounts = 0
+    defineElement(tag, {}, (_, { host }) => {
+      const id = ++mounts
+      onCleanup(() => {
+        if (id === 1) document.body.append(host)
+      })
+      return String(id)
+    })
+    const host = document.createElement(tag)
+    document.body.append(host)
+    host.remove()
+    expect(host.textContent).toBe('2')
+    expect(mounts).toBe(2)
+    host.remove()
+  })
+
   it('reconnects and re-renders after disconnect', async () => {
     const tag = createTag('reconnect')
     let renderCount = 0

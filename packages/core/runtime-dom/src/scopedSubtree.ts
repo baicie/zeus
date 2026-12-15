@@ -119,7 +119,14 @@ export class ScopedSubtree {
     try {
       // A cleanup callback may throw after the signal scope has already
       // released its effects. DOM ownership still has to be relinquished.
-      removeNodes(this.nodes)
+      // A direct <Slot> returns a fragment containing consumer-owned nodes.
+      // Scope cleanup may already have moved them to another live outlet.
+      const children = this.context.host?.lightChildren
+      removeNodes(
+        children?.length
+          ? this.nodes.filter(node => !children.includes(node))
+          : this.nodes,
+      )
     } catch (error) {
       if (!failed) {
         failed = true

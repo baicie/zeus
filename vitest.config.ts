@@ -74,7 +74,6 @@ export default defineConfig({
         ...project,
         exclude: [
           ...configDefaults.exclude,
-          'packages/create/{registry,zeus-ui}/**',
           'packages/create/create-zeus/templates/**',
         ],
         ...(project.name === 'bench' ? { mode: 'benchmark' } : {}),
