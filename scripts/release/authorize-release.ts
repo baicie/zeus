@@ -128,11 +128,17 @@ function verifyRecordedUi(input: CollectAuthorizationInput) {
     'v' + input.version + '.json',
   )
   if (!fs.existsSync(file)) return {}
-  const record = JSON.parse(fs.readFileSync(file, 'utf8')) as ReleasePairing
+  let record: ReleasePairing
+  try {
+    record = JSON.parse(fs.readFileSync(file, 'utf8')) as ReleasePairing
+  } catch {
+    return { uiPairingProblem: 'cannot read the tagged UI pairing as JSON' }
+  }
   const problems = validatePairingRecord(record, file)
   if (problems.length)
     return { uiPairingProblem: problems.map(p => p.message).join(', ') }
-  if (record.bootstrap === true && input.bootstrap === true) return {}
+  // Preserve the explicit conflicting-bootstrap refusal in the policy.
+  if (input.bootstrap && (record.bootstrap || input.uiCommit)) return {}
   if (
     !record.uiCommit ||
     record.uiCommit !== input.uiCommit ||
@@ -143,6 +149,9 @@ function verifyRecordedUi(input: CollectAuthorizationInput) {
         'the supplied UI commit or bootstrap mode differs from the tagged pairing',
     }
   }
+  // Same-version records without a tree use the workflow's standard pairing
+  // check. They can never authorize a different version via this path.
+  if (!record.uiSourceTreeSha) return {}
   const checked = checkUiPairing({
     uiRoot: path.join(input.root, 'temp/zeus-ui'),
     coreVersion: input.version,
@@ -152,10 +161,7 @@ function verifyRecordedUi(input: CollectAuthorizationInput) {
   })
   if (checked.mismatches.length)
     return { uiPairingProblem: checked.mismatches.join(', ') }
-  if (
-    record.uiSourceTreeSha &&
-    record.uiSourceTreeSha !== checked.uiSourceTreeSha
-  ) {
+  if (record.uiSourceTreeSha !== checked.uiSourceTreeSha) {
     return {
       uiPairingProblem: 'the UI checkout tree differs from the tagged pairing',
     }
