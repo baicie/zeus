@@ -66,3 +66,27 @@ docs/.vitepress/cache
 
 # Built by `pnpm --filter @zeus-js/compiler-wasm build:wasm`
 packages/compiler/compiler-wasm/zeus-compiler.wasm
+
+# 本地配置、凭据和诊断记录
+.env.*
+!.env.example
+!.env.sample
+!.env.template
+*.pem
+*.key
+*.p12
+*.pfx
+*.jks
+*.har
+*.dump
+*.kdbx
+.netrc
+.pypirc
+id_rsa
+id_ed25519
+credentials.json
+.envrc
+*.sqlite
+*.sqlite3
+id_dsa
+id_ecdsa

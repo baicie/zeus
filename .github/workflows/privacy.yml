@@ -1,0 +1,41 @@
+name: Privacy
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  privacy:
+    if: github.event.deleted != true
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444 # v5
+        with:
+          node-version: '24'
+          package-manager-cache: false
+      - run: node --test scripts/privacy/verify-hooks.mjs
+      - name: Check introduced commits and ref names
+        env:
+          BASE: ${{ github.event.pull_request.base.sha || github.event.before }}
+          TIP: ${{ github.event.pull_request.head.sha || github.sha }}
+          TARGET: ${{ github.head_ref || github.ref }}
+          DEFAULT_BRANCH: ${{ github.event.repository.default_branch }}
+        run: |
+          if [[ "$GITHUB_EVENT_NAME" == workflow_dispatch ]]; then
+            BASE=$(git rev-parse --verify "$TIP^1")
+          elif [[ "$BASE" =~ ^0+$ && "$TARGET" != "refs/heads/$DEFAULT_BRANCH" ]]; then
+            BASE=$(git rev-parse --verify "refs/remotes/origin/$DEFAULT_BRANCH")
+          fi
+          if [[ "$GITHUB_EVENT_NAME" == push && "$TARGET" == refs/tags/* ]]; then
+            TIP=$(git rev-parse --verify "$TARGET")
+          fi
+          node scripts/privacy/check.mjs range "$TIP" "$BASE" "$TARGET"

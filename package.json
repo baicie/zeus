@@ -5,6 +5,9 @@
   "packageManager": "pnpm@10.33.4",
   "type": "module",
   "scripts": {
+    "check:privacy": "node scripts/privacy/check.mjs staged",
+    "test:privacy": "node --test scripts/privacy/verify-hooks.mjs",
+    "install:privacy": "node scripts/privacy/check.mjs install && simple-git-hooks",
     "dev": "tsx scripts/bundler/build.ts --watch",
     "debug:analyze-components": "tsx scripts/debug/analyze-components.ts",
     "build": "tsx scripts/bundler/build.ts",
@@ -158,7 +161,7 @@
     "create-zeus:build": "pnpm -F create-zeus build",
     "build-and-link": "tsx scripts/build-and-link.ts",
     "preinstall": "npx only-allow pnpm",
-    "postinstall": "simple-git-hooks",
+    "postinstall": "pnpm install:privacy",
     "check:packed-consumers": "tsx scripts/check/check-packed-consumers.ts",
     "check:golden-components": "tsx scripts/check/check-golden-components.ts",
     "check:web-ui-reference": "pnpm check:packed-consumers",
@@ -191,8 +194,10 @@
     "check:template-dependencies": "tsx scripts/check/check-template-dependencies.ts packages/create/create-zeus/templates/webc-consumer-ts/package.json"
   },
   "simple-git-hooks": {
-    "pre-commit": "pnpm lint-staged && pnpm check",
-    "commit-msg": "node -e \"import('@baicie/scripts').then(m => m.verifyCommit(process.argv[1]))\" \"$1\""
+    "preserveUnused": true,
+    "pre-commit": "node \"$(git rev-parse --git-common-dir)/zeus-privacy.mjs\" staged && pnpm lint-staged && pnpm check",
+    "commit-msg": "node \"$(git rev-parse --git-common-dir)/zeus-privacy.mjs\" message \"$1\" && node -e \"import('@baicie/scripts').then(m => m.verifyCommit(process.argv[1]))\" \"$1\"",
+    "pre-push": "node \"$(git rev-parse --git-common-dir)/zeus-privacy.mjs\" push \"$1\""
   },
   "lint-staged": {
     "*.{js,json,ts,tsx,md}": [
