@@ -9,5 +9,5 @@
   "[typescriptreact]": {
     "editor.defaultFormatter": "dbaeumer.vscode-eslint"
   },
-  "typescript.native-preview.tsdk": "/Users/liuzhiwei/Desktop/workspace/git-code/zeus/node_modules/@typescript/native-preview"
+  "typescript.native-preview.tsdk": "node_modules/@typescript/native-preview"
 }

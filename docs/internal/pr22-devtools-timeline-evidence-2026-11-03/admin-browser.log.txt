@@ -5,7 +5,7 @@ packages/core/compiler-native-darwin-x64 |  WARN  Unsupported platform: want
 .../compiler-native-win32-arm64-msvc     |  WARN  Unsupported platform: wanted: {"cpu":["arm64"],"os":["win32"],"libc":["any"]} (current: {"os":"darwin","cpu":"arm64","libc":"unknown"})
 .../core/compiler-native-win32-x64-msvc  |  WARN  Unsupported platform: wanted: {"cpu":["x64"],"os":["win32"],"libc":["any"]} (current: {"os":"darwin","cpu":"arm64","libc":"unknown"})
 
-> @zeus-js/example-admin@ check /Users/liuzhiwei/Desktop/workspace/git-code/zeus/temp/worktrees/pr21-template-registry/examples/admin
+> @zeus-js/example-admin@ check ./temp/worktrees/pr21-template-registry/examples/admin
 > tsc --noEmit
 
 packages/core/compiler-native-darwin-x64 |  WARN  Unsupported platform: wanted: {"cpu":["x64"],"os":["darwin"],"libc":["any"]} (current: {"os":"darwin","cpu":"arm64","libc":"unknown"})
@@ -15,7 +15,7 @@ packages/core/compiler-native-darwin-x64 |  WARN  Unsupported platform: want
 .../compiler-native-win32-arm64-msvc     |  WARN  Unsupported platform: wanted: {"cpu":["arm64"],"os":["win32"],"libc":["any"]} (current: {"os":"darwin","cpu":"arm64","libc":"unknown"})
 .../core/compiler-native-win32-x64-msvc  |  WARN  Unsupported platform: wanted: {"cpu":["x64"],"os":["win32"],"libc":["any"]} (current: {"os":"darwin","cpu":"arm64","libc":"unknown"})
 
-> @zeus-js/example-admin@ build /Users/liuzhiwei/Desktop/workspace/git-code/zeus/temp/worktrees/pr21-template-registry/examples/admin
+> @zeus-js/example-admin@ build ./temp/worktrees/pr21-template-registry/examples/admin
 > vite build
 
 vite v8.3.4 building client environment for production...

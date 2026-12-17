@@ -19,11 +19,11 @@
     "changeReference": "baicie/zeus#421"
   },
   "evidence": {
-    "bundleSha256": "ffed8f60926f752ec4c2909e0fb8bbad84bfdae5246dc6bc4e04ad96a01ef372",
+    "bundleSha256": "1a6bc57c7cc635862e02bad9b1780ff189f35bbfba27be1a74cbf6835b335cd3",
     "bundlePath": "meta/release/evidence/v0.2.0-rc.8/bundle.json",
     "reports": {
       "core-registry-report": "5cc39d7fd7156fb36854db6a2ab3a969f35eff5025ed000fc8f930ce7834ffad",
-      "ui-candidate-report": "99bcad51e863c33e259a42cf352d40c9d4e534dc02a3b30f830d5bf51dd4b367",
+      "ui-candidate-report": "cc96eab5775df34e53ba0b3eace84d4f20c2ef4e2d5fac00e26d83146caa7dd2",
       "template-acceptance": "6e0f0e3bb245cf6a797f2f0b370e0447a5b5c3a9b8d431ffcf202cca7c6863be",
       "browser-acceptance": "e19a91f43929b3f489464ba6a89a68eab99a3168c8adee6edaf4e03e2b3515a0",
       "ui-registry-preflight": "2866a3f38941a233919c898eb796e1b2fcba4a0cb7e0b04fd3861ee2939a7f2f"

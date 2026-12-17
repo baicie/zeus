@@ -264,7 +264,7 @@
       "endTime": 1794466072472.1611,
       "status": "passed",
       "message": "",
-      "name": "/Users/liuzhiwei/Desktop/workspace/git-code/zeus/packages/core/i18n/__tests__/create-i18n.spec.ts"
+      "name": "./packages/core/i18n/__tests__/create-i18n.spec.ts"
     },
     {
       "assertionResults": [
@@ -383,7 +383,7 @@
       "endTime": 1794466072250.1921,
       "status": "passed",
       "message": "",
-      "name": "/Users/liuzhiwei/Desktop/workspace/git-code/zeus/packages/core/i18n/__tests__/locale.spec.ts"
+      "name": "./packages/core/i18n/__tests__/locale.spec.ts"
     },
     {
       "assertionResults": [
@@ -602,7 +602,7 @@
       "endTime": 1794466072457.12,
       "status": "passed",
       "message": "",
-      "name": "/Users/liuzhiwei/Desktop/workspace/git-code/zeus/packages/core/i18n/__tests__/message.spec.ts"
+      "name": "./packages/core/i18n/__tests__/message.spec.ts"
     }
   ]
 }

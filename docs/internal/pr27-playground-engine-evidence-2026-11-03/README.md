@@ -4,7 +4,7 @@ Date: 2026-11-03
 
 ## A. Baseline
 
-- Repository: `/Users/liuzhiwei/Desktop/workspace/git-code/zeus`
+- Repository: `.`
 - Worktree: `temp/worktrees/pr21-template-registry`
 - Branch: `codex/pr27-playground-engine`
 - Base and start HEAD: `712dc7c`

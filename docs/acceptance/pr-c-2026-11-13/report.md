@@ -81,7 +81,7 @@
 ## 4. 复验
 
 ```bash
-export PATH=/Users/liuzhiwei/.nvm/versions/node/v24.16.0/bin:$PATH
+export PATH="$HOME"/.nvm/versions/node/v24.16.0/bin:$PATH
 export NODE_OPTIONS=--experimental-sqlite
 pnpm -F @zeus-js/example-admin check
 ADMIN_BROWSERS=chromium,firefox,webkit pnpm check:admin

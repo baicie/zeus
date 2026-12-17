@@ -6,7 +6,7 @@
   "frameworkVersion": "0.1.1-beta.20",
   "bundlerVersion": "0.1.1-beta.20",
   "webComponentRuntime": {
-    "path": "/Users/liuzhiwei/Desktop/workspace/git-code/zeus-ui/node_modules/.pnpm/@zeus-js+web-c-runtime@0.1.1-beta.20/node_modules/@zeus-js/web-c-runtime",
+    "path": "../zeus-ui/node_modules/.pnpm/@zeus-js+web-c-runtime@0.1.1-beta.20/node_modules/@zeus-js/web-c-runtime",
     "version": "0.1.1-beta.20"
   },
   "timeoutMs": 600000,

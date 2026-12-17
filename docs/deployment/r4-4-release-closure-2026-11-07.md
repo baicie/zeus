@@ -122,7 +122,7 @@ Core main `e193cf50ad3cbe1d4c14e48584339352c2b75edf`；UI main
   `ZEUS_ADMIN_VIEWER_PASSWORD` 均替换为新随机值，`admin_viewer_distinct=true`。
 - 线上验证：admin 登录 200（role=admin）、session 200、CSRF logout 204、logout 后
   session 401。本地 managed 文件
-  `/Users/liuzhiwei/Downloads/docs/zeus-admin-credentials.txt`（0600，含 admin email/
+  `~/Downloads/docs/zeus-admin-credentials.txt`（0600，含 admin email/
   admin password/viewer password；viewer 当前无持久账号）。
 - 生产数据库未做破坏性恢复；恢复演练只在隔离数据目录/容器中进行。
 
@@ -198,7 +198,7 @@ Zeus 0.2.0 R5 — Release Candidate Cut。目标：在 R4.4 已修复的部署�
 
 - Admin DB 实际只有 1 个 active admin、0 个 viewer；没有可更新的 viewer 哈希，admin 行未修改。
 - `.env` 的 `ZEUS_ADMIN_VIEWER_PASSWORD` 已替换为新随机值，`admin_viewer_distinct=true`。
-- 本地 managed 文件 `/Users/liuzhiwei/Downloads/docs/zeus-admin-viewer-password.txt`（0600）。
+- 本地 managed 文件 `~/Downloads/docs/zeus-admin-viewer-password.txt`（0600）。
 
 ### L.3 AI 公网只读切换
 
@@ -218,7 +218,7 @@ Zeus 0.2.0 R5 — Release Candidate Cut。目标：在 R4.4 已修复的部署�
 ### L.4 SSH
 
 - `ubuntu` 密码已通过 `chpasswd` 轮换；新密码 SSH 验证 `NEW_AUTH_OK`。
-- 本地 CSV `/Users/liuzhiwei/Downloads/docs/docker_targets_82.156.234.84.csv` 已更新，
+- 本地 CSV `~/Downloads/docs/docker_targets_82.156.234.84.csv` 已更新，
   权限 0600，使用 CSV 值再次验证 `CSV_AUTH_OK`；旧密码已失效。
 - 未轮换 Cloudflare API Token（本轮未使用）。
 

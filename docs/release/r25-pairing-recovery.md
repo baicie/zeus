@@ -57,7 +57,9 @@ blob 通过提交自身 tree 里的 id 走 Git Data API 读取（Contents API �
 ## 4. 五份证据的实际验证
 
 证据包 `meta/release/evidence/v0.2.0-rc.8/bundle.json`，
-sha256 `ffed8f60926f752ec4c2909e0fb8bbad84bfdae5246dc6bc4e04ad96a01ef372`。
+原始 SHA-256 为 `ffed8f60926f752ec4c2909e0fb8bbad84bfdae5246dc6bc4e04ad96a01ef372`。
+当前副本已将 UI 候选报告中的本机路径改为相对路径，报告内容摘要和配对修订中的证据摘要已同步更新。
+脱敏副本的 SHA-256 为 `1a6bc57c7cc635862e02bad9b1780ff189f35bbfba27be1a74cbf6835b335cd3`。
 
 | 报告                  | 结论 | 关键数字                                                    |
 | --------------------- | ---- | ----------------------------------------------------------- |

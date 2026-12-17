@@ -1,5 +1,5 @@
 
- RUN  v4.1.9 /Users/liuzhiwei/Desktop/workspace/git-code/zeus/temp/worktrees/pr21-template-registry
+ RUN  v4.1.9 ./temp/worktrees/pr21-template-registry
 
 
  Test Files  11 passed (11)

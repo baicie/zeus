@@ -9,7 +9,7 @@
 
 本文件依据以下材料编写：
 
-- `/Users/liuzhiwei/Downloads/zeus-rc9-final-qualification-2026-12-07.md`，它是 RC9 执行任务书，不是验收证明。
+- `~/Downloads/zeus-rc9-final-qualification-2026-12-07.md`，它是 RC9 执行任务书，不是验收证明。
 - `zeus` 当前分支、`origin/main`、现有 release 脚本和发布元数据。
 - `zeus-ui` 的 `origin/main`、GenUI schema、renderer 和 release 脚本。
 - `terminal` 的 `origin/main`。Terminal 本地工作树含用户未提交的验收产物，本文件不把它作为候选，也不对其执行 reset、checkout、stash 或清理。
@@ -35,7 +35,7 @@
 | 仓库       | 当前可读的 `origin/main`                   | 本地工作树                                                                  | 版本或消费事实                                                                               | 当前资格判断                            |
 | ---------- | ------------------------------------------ | --------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------- | --------------------------------------- |
 | `zeus`     | `289a5eec200799d151cd8d934f516711930b6183` | `codex/genui-remediation-evidence`，`c95150b8`，干净，领先远端 2 个设计提交 | 根版本 `0.2.0-rc.9`，`cross-spawn` override 和 lock resolution 为 `7.1.2`                    | 需在最终 clean tree 重新跑 release gate |
-| `zeus-ui`  | `f3326dfa35cd29bbd87baf1cab54e86cedd2f754` | `main`，干净                                                                | workspace 和公开包仍为 `0.2.0-rc.8`，大量 Core/UI 引用仍精确为 `rc.8`                        | RC9 版本闭包未形成                      |
+| `zeus-ui`  | `df78a24d8d60ad1404df5da5ef6808db4df1e692` | `main`，干净                                                                | workspace 和公开包仍为 `0.2.0-rc.8`，大量 Core/UI 引用仍精确为 `rc.8`                        | RC9 版本闭包未形成                      |
 | `terminal` | `7dce436840890e20ab294a98274cf126e230f562` | `main`，落后远端 9 个提交，存在用户未提交验收文件                           | 当前 `vendor/genui` 使用 UI `f3326dfa` 生成的固定 tarball，Terminal 继续使用自己的应用版本线 | 只能用独立 clean checkout 取证          |
 
 Core 当前本地设计提交不是附件声明的产品基线。附件中的 `289a5eec`、UI `f3326dfa` 和 Terminal `7dce4368` 必须在 S0 再次冻结，并记录检查时间、完整 SHA、CI run、attempt、job 和 artifact。

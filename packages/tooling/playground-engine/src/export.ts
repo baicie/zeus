@@ -26,7 +26,7 @@ export interface PlaygroundExport {
 
 const DEFAULT_ZEUS_VERSION = '0.1.1-beta.20'
 const DEFAULT_VITE_PLUGIN_VERSION = '0.0.5'
-const DEFAULT_VITE_VERSION = '8.3.4'
+const DEFAULT_VITE_VERSION = '8.3.7'
 const DEFAULT_TYPESCRIPT_VERSION = '6.0.3'
 const ENTRY_PATH = 'src/__zeus_playground_entry.ts'
 const encoder = new TextEncoder()
