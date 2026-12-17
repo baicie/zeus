@@ -1,0 +1,18 @@
+{
+  "releaseTag": "v0.2.0-rc.10",
+  "status": "abandoned",
+  "originalRecordSha256": "2afe1a5836a71b204c408b0ab185cc0717aaf55531dd84ac69ef1442664a206d",
+  "coreVersion": "0.2.0-rc.10",
+  "uiVersion": "0.2.0-rc.10",
+  "verifiedAt": "2026-12-07T00:00:00.000Z",
+  "firstPublish": [],
+  "note": "The webc-consumer-ts template still pinned @zeus-web/button to rc.9. The release stopped before publication. Neither Core nor UI published rc.10 packages. The original tag retains the pairing record. This archive omits the obsolete UI checkout reference.",
+  "states": {
+    "CANDIDATE_VERIFIED": null,
+    "CORE_PUBLISHED": null,
+    "UI_PUBLISHED": null,
+    "SCAFFOLD_REGISTRY_VERIFIED": null,
+    "PAIR_ACCEPTED": null
+  },
+  "stateNote": "A state is recorded only when its evidence exists. null means \"not reached\", not \"unknown\"."
+}

@@ -2,6 +2,12 @@
 
 One file per Core release version: `v<version>.json`.
 
+The `archive/` directory records abandoned release attempts. The rc.10
+attempt stopped before publication. Its archived summary omits the obsolete
+UI commit and retains the original record digest. The original pairing file
+remains available at the Core tag. Release checks use the active records in
+this directory and read historical records from their tags.
+
 A Core tag names a Core commit. The UI half of the pair is a separate
 repository with its own commit, so the release needs to be told which one it
 was verified against. This directory is that record.
