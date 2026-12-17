@@ -1,5 +1,5 @@
 
-> root@0.1.1-beta.20 api:snapshot /Users/liuzhiwei/Desktop/workspace/git-code/zeus/temp/worktrees/pr21-template-registry
+> root@0.1.1-beta.20 api:snapshot ./temp/worktrees/pr21-template-registry
 > tsx scripts/api/write-api-snapshots.ts
 
 updated docs/api/snapshots/compiler.main.api.md

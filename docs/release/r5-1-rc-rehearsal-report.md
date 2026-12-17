@@ -55,7 +55,7 @@ cd temp/worktrees/r51-rehearsal
 pnpm install --frozen-lockfile
 
 # 2. 复制本机可用的 native 二进制
-cp /Users/liuzhiwei/Desktop/workspace/git-code/zeus/packages/core/compiler-native-darwin-arm64/zeus-compiler-native.darwin-arm64.node \
+cp ./packages/core/compiler-native-darwin-arm64/zeus-compiler-native.darwin-arm64.node \
   packages/core/compiler-native-darwin-arm64/
 
 # 3. 准备固定 SHA 的配对 UI（短临时路径，避免 pnpm ENAMETOOLONG）

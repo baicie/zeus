@@ -8,4 +8,4 @@ checked_at=2026-11-07T15:10Z
 - Online verification: admin login HTTP 200 (role=admin), session HTTP 200,
   CSRF logout HTTP 204, session after logout HTTP 401.
 - Backup: /home/ubuntu/backups/r44-2026-11-07/admin.sqlite, quick_check=ok, sha256 verified.
-- Managed local file: /Users/liuzhiwei/Downloads/docs/zeus-admin-credentials.txt (0600).
+- Managed local file: ~/Downloads/docs/zeus-admin-credentials.txt (0600).

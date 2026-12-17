@@ -4,7 +4,7 @@
   "platform": "darwin",
   "arch": "arm64",
   "node": "v24.18.0",
-  "consumerRoot": "/Users/liuzhiwei/Desktop/workspace/git-code/zeus/temp/worktrees/pr21-template-registry",
+  "consumerRoot": "./temp/worktrees/pr21-template-registry",
   "checks": [
     "comment preservation",
     "literal text/class/style patch",

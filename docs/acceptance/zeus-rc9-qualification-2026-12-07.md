@@ -42,7 +42,7 @@ found=0 missing=32 unknown=0
 pnpm release:rc-dry-run --mode release-strict \
   --core-commit 289a5eec200799d151cd8d934f516711930b6183 \
   --ui-root ../zeus-ui \
-  --ui-commit f3326dfa35cd29bbd87baf1cab54e86cedd2f754 \
+  --ui-commit df78a24d8d60ad1404df5da5ef6808db4df1e692 \
   --version 0.2.0-rc.9 --skip-registry
 ```
 

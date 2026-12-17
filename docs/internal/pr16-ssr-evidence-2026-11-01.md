@@ -4,7 +4,7 @@
 
 | 项             | 值                                                                                                    |
 | -------------- | ----------------------------------------------------------------------------------------------------- |
-| Repository     | `/Users/liuzhiwei/Desktop/workspace/git-code/zeus`（worktree `temp/worktrees/pr16-ssr`）              |
+| Repository     | `.`（worktree `temp/worktrees/pr16-ssr`）                                                             |
 | Branch         | `codex/pr16-ssr-dsd`                                                                                  |
 | Base           | `cff2721b581f0f370bb70a2f2871c0a667897cfe`（`codex/zeus-0.2.0-progress` 集成点 `adf88de`，未 rebase） |
 | Start HEAD     | `cff2721b581f0f370bb70a2f2871c0a667897cfe`                                                            |
@@ -89,7 +89,7 @@ DOM 升级侧：
 
 ## C. Validation（只记录实际执行）
 
-环境：macOS 26.6（Apple Silicon）、Node `v24.18.0`（`PATH=/Users/liuzhiwei/.nvm/versions/node/v24.18.0/bin:$PATH`）、
+环境：macOS 26.6（Apple Silicon）、Node `v24.18.0`（`PATH="$HOME"/.nvm/versions/node/v24.18.0/bin:$PATH`）、
 `NODE_USE_SYSTEM_CA` 已 unset；Rust toolchain 由 `rust-toolchain.toml` 固定；cargo 全程 `--offline`。
 
 | Command                                               | Environment                               | Result  | Evidence Path                                                                       |
