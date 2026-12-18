@@ -95,10 +95,15 @@ function run(root, command, args, options = {}) {
 }
 
 export function readFixedPackages(root) {
-  const text = fs.readFileSync(path.join(root, 'scripts/release.config.ts'), 'utf8')
+  const text = fs.readFileSync(
+    path.join(root, 'scripts/release.config.ts'),
+    'utf8',
+  )
   const block = /export const zeusFixedPackages\s*=\s*\[([\s\S]*?)\]/.exec(text)
   if (!block) fail('无法从 scripts/release.config.ts 读取 zeusFixedPackages')
-  const names = [...block[1].matchAll(/['"]([^'"]+)['"]/g)].map(match => match[1])
+  const names = [...block[1].matchAll(/['"]([^'"]+)['"]/g)].map(
+    match => match[1],
+  )
   if (names.length === 0) fail('zeusFixedPackages 为空')
   return names
 }
@@ -116,8 +121,12 @@ export function findPackageDir(root, name) {
       try {
         const manifest = JSON.parse(fs.readFileSync(manifestPath, 'utf8'))
         if (manifest && manifest.name === name) {
-          const version = typeof manifest.version === 'string' ? manifest.version : ''
-          return { relativeDir: normalizeRel(root, dir, `发布包 ${name} 目录`), version }
+          const version =
+            typeof manifest.version === 'string' ? manifest.version : ''
+          return {
+            relativeDir: normalizeRel(root, dir, `发布包 ${name} 目录`),
+            version,
+          }
         }
       } catch {
         // 模板等非发布 manifest 可能不是当前工作区包；继续搜索。
@@ -166,13 +175,21 @@ function packAllFixedPackages(root, mode, destinationRel) {
   const artifacts = []
   for (const name of readFixedPackages(root)) {
     const info = findPackageDir(root, name)
-    const tarballAbs = packWorkspacePackage(root, info.relativeDir, destinationRel)
+    const tarballAbs = packWorkspacePackage(
+      root,
+      info.relativeDir,
+      destinationRel,
+    )
     if (!info.version) fail(`发布包缺少 version：${name}`)
-    artifacts.push(artifactFromTarball(root, { name, version: info.version, tarballAbs }))
+    artifacts.push(
+      artifactFromTarball(root, { name, version: info.version, tarballAbs }),
+    )
   }
   const created = fs.readdirSync(destAbs).filter(file => file.endsWith('.tgz'))
   if (created.length !== artifacts.length) {
-    fail(`固定发布组打包数量不一致：声明 ${artifacts.length}，产出 ${created.length}`)
+    fail(
+      `固定发布组打包数量不一致：声明 ${artifacts.length}，产出 ${created.length}`,
+    )
   }
   return artifacts
 }
@@ -210,7 +227,10 @@ export function planCore(root) {
     fail(`候选 tarball 目录不是目录：${prepare.archives}`)
   }
 
-  const candidates = readJsonFile(root, 'temp/create-zeus-candidate/candidates.json')
+  const candidates = readJsonFile(
+    root,
+    'temp/create-zeus-candidate/candidates.json',
+  )
   if (
     !candidates ||
     !Array.isArray(candidates.packages) ||
@@ -262,10 +282,22 @@ export function planCore(root) {
     const absCandidates = path.isAbsolute(candidate.file)
       ? path.resolve(root, candidate.file)
       : path.resolve(archivesAbs, candidate.file)
-    requireFile(root, normalizeRel(root, absCandidates, `candidates.json tarball ${entry.name} `))
-    requireFile(root, normalizeRel(root, absPrepare, `候选 tarball ${entry.name} `))
+    requireFile(
+      root,
+      normalizeRel(
+        root,
+        absCandidates,
+        `candidates.json tarball ${entry.name} `,
+      ),
+    )
+    requireFile(
+      root,
+      normalizeRel(root, absPrepare, `候选 tarball ${entry.name} `),
+    )
     if (absPrepare !== absCandidates) {
-      fail(`候选 tarball 路径不一致：${entry.name}（${prepare.archives} vs candidates.json）`)
+      fail(
+        `候选 tarball 路径不一致：${entry.name}（${prepare.archives} vs candidates.json）`,
+      )
     }
     if (!absPrepare.toLowerCase().endsWith('.tgz')) {
       fail(`候选包不是 .tgz：${entry.name}`)
@@ -278,8 +310,10 @@ export function planCore(root) {
     if (candidate.sha256.toLowerCase() !== actualSha) {
       fail(`候选 tarball 摘要与 candidates.json 不一致：${entry.name}`)
     }
-    const prepareVersion = typeof entry.version === 'string' ? entry.version : ''
-    const candidateVersion = typeof candidate.version === 'string' ? candidate.version : ''
+    const prepareVersion =
+      typeof entry.version === 'string' ? entry.version : ''
+    const candidateVersion =
+      typeof candidate.version === 'string' ? candidate.version : ''
     if (prepareVersion !== candidateVersion) {
       fail(`候选包版本与 prepare.json/candidates.json 不一致：${entry.name}`)
     }
@@ -304,7 +338,9 @@ function sanitizeSegment(value) {
 
 function scanWithManifests(root, options, scanner) {
   const { mode, modeDir, targetFiles, artifacts, reportFiles } = options
-  const uniqueTargets = [...new Set(targetFiles.map(abs => normalizeRel(root, abs, '扫描目标 ')))]
+  const uniqueTargets = [
+    ...new Set(targetFiles.map(abs => normalizeRel(root, abs, '扫描目标 '))),
+  ]
   if (uniqueTargets.length === 0) fail('没有可扫描的发布制品，已中止')
   const expectedFiles = {}
   for (const rel of [...uniqueTargets].sort()) {
@@ -317,7 +353,11 @@ function scanWithManifests(root, options, scanner) {
     }
   }
 
-  const manifestDirAbs = path.join(root, 'temp/privacy-release-outputs', modeDir)
+  const manifestDirAbs = path.join(
+    root,
+    'temp/privacy-release-outputs',
+    modeDir,
+  )
   fs.mkdirSync(manifestDirAbs, { recursive: true })
   const expectedAbs = path.join(manifestDirAbs, 'expected.json')
   const recordAbs = path.join(manifestDirAbs, 'record.json')
@@ -331,21 +371,17 @@ function scanWithManifests(root, options, scanner) {
 
   const result = spawnSync(
     process.execPath,
-    [
-      scanner,
-      '--expect',
-      expectedRel,
-      '--record',
-      recordRel,
-      ...uniqueTargets,
-    ],
+    [scanner, '--expect', expectedRel, '--record', recordRel, ...uniqueTargets],
     { cwd: root, encoding: 'utf8', env: process.env },
   )
   if (result.stdout) process.stdout.write(result.stdout)
   if (result.stderr) process.stderr.write(result.stderr)
   if (result.error) fail(`隐私扫描器无法启动：${result.error.message}`)
   if (result.status !== 0) {
-    fail(`制品隐私扫描未通过（退出码 ${result.status ?? 'unknown'}）`, result.status || 1)
+    fail(
+      `制品隐私扫描未通过（退出码 ${result.status ?? 'unknown'}）`,
+      result.status || 1,
+    )
   }
 
   let record
@@ -357,7 +393,9 @@ function scanWithManifests(root, options, scanner) {
   if (!record || record.version !== 1 || !Array.isArray(record.files)) {
     fail('扫描摘要记录格式无效')
   }
-  const recorded = new Map(record.files.map(entry => [entry.path, entry.sha256]))
+  const recorded = new Map(
+    record.files.map(entry => [entry.path, entry.sha256]),
+  )
   const expectedKeys = Object.keys(expectedFiles)
   if (recorded.size !== expectedKeys.length) {
     fail('扫描摘要记录与预期清单数量不一致')
@@ -394,7 +432,9 @@ function scanWithManifests(root, options, scanner) {
 }
 
 function locateScanner(root, options) {
-  return options.scanner ?? path.join(root, 'scripts/privacy/check-artifacts.mjs')
+  return (
+    options.scanner ?? path.join(root, 'scripts/privacy/check-artifacts.mjs')
+  )
 }
 
 export function coreMode(root, options = {}) {
@@ -404,7 +444,10 @@ export function coreMode(root, options = {}) {
     {
       mode: 'core',
       modeDir: 'core',
-      targetFiles: [...reports, ...artifacts.map(a => path.resolve(root, a.tarball))],
+      targetFiles: [
+        ...reports,
+        ...artifacts.map(a => path.resolve(root, a.tarball)),
+      ],
       artifacts,
       reportFiles: reports,
     },
@@ -429,7 +472,10 @@ export function bootstrapMode(root, options = {}) {
     {
       mode: 'core-bootstrap',
       modeDir: 'core-bootstrap',
-      targetFiles: [...reports, ...artifacts.map(a => path.resolve(root, a.tarball))],
+      targetFiles: [
+        ...reports,
+        ...artifacts.map(a => path.resolve(root, a.tarball)),
+      ],
       artifacts,
       reportFiles: reports,
     },
@@ -455,7 +501,10 @@ export function canaryMode(root, options = {}) {
     {
       mode: 'canary',
       modeDir: 'canary',
-      targetFiles: [...reports, ...artifacts.map(a => path.resolve(root, a.tarball))],
+      targetFiles: [
+        ...reports,
+        ...artifacts.map(a => path.resolve(root, a.tarball)),
+      ],
       artifacts,
       reportFiles: reports,
     },
@@ -477,7 +526,9 @@ export function devtoolsMode(root, ref, options = {}) {
 
   const reports = []
   if (prefix === 'create-zeus@') {
-    reports.push(requireFile(root, 'temp/create-zeus-registry/report.json', '发布报告'))
+    reports.push(
+      requireFile(root, 'temp/create-zeus-registry/report.json', '发布报告'),
+    )
   }
   const info = findPackageDir(root, name)
   if (!info.version) fail(`发布包缺少 version：${name}`)
@@ -494,7 +545,10 @@ export function devtoolsMode(root, ref, options = {}) {
     {
       mode: 'devtools',
       modeDir: 'devtools',
-      targetFiles: [...reports, ...artifacts.map(a => path.resolve(root, a.tarball))],
+      targetFiles: [
+        ...reports,
+        ...artifacts.map(a => path.resolve(root, a.tarball)),
+      ],
       artifacts,
       reportFiles: reports,
     },
@@ -560,7 +614,9 @@ export function verifyPublishedArtifacts(root, manifest, options = {}) {
   if (!record || record.version !== 1 || !Array.isArray(record.files)) {
     fail('扫描摘要记录格式无效')
   }
-  const recorded = new Map(record.files.map(entry => [entry.path, entry.sha256]))
+  const recorded = new Map(
+    record.files.map(entry => [entry.path, entry.sha256]),
+  )
   const fixed = manifest.mode.startsWith('core')
     ? new Set(readFixedPackages(root))
     : null

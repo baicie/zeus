@@ -26,12 +26,19 @@ function write(root, relative, content) {
   fs.mkdirSync(path.dirname(abs), { recursive: true })
   fs.writeFileSync(
     abs,
-    typeof content === 'string' ? content : `${JSON.stringify(content, null, 2)}\n`,
+    typeof content === 'string'
+      ? content
+      : `${JSON.stringify(content, null, 2)}\n`,
   )
   return abs
 }
 
-function writePackage(root, domain, directory, { name, version = '1.0.0', prepack = false }) {
+function writePackage(
+  root,
+  domain,
+  directory,
+  { name, version = '1.0.0', prepack = false },
+) {
   const manifest = { name, version, files: ['dist'] }
   if (prepack) {
     manifest.scripts = {
@@ -39,8 +46,16 @@ function writePackage(root, domain, directory, { name, version = '1.0.0', prepac
         "node -e \"require('fs').writeFileSync('dist/prepack.txt','from-prepack')\"",
     }
   }
-  write(root, path.join('packages', domain, directory, 'dist', 'index.js'), 'export const value = 1\n')
-  write(root, path.join('packages', domain, directory, 'package.json'), manifest)
+  write(
+    root,
+    path.join('packages', domain, directory, 'dist', 'index.js'),
+    'export const value = 1\n',
+  )
+  write(
+    root,
+    path.join('packages', domain, directory, 'package.json'),
+    manifest,
+  )
   return path.join(root, 'packages', domain, directory)
 }
 
@@ -53,7 +68,9 @@ function writeFixedConfig(root, names) {
 }
 
 function tarballEntries(tarball) {
-  return execFileSync('tar', ['-tzf', tarball], { encoding: 'utf8' }).split('\n')
+  return execFileSync('tar', ['-tzf', tarball], { encoding: 'utf8' }).split(
+    '\n',
+  )
 }
 
 function packTarball(root, packageDir, destinationRel) {
@@ -76,7 +93,11 @@ function makeCoreFixture(t) {
     name: '@zeus-js/demo',
     version: '2.0.0',
   })
-  const tarball = packTarball(root, packageDir, 'temp/create-zeus-candidate/archives')
+  const tarball = packTarball(
+    root,
+    packageDir,
+    'temp/create-zeus-candidate/archives',
+  )
   const digest = sha256(fs.readFileSync(tarball))
   write(root, 'temp/create-zeus-candidate/prepare.json', {
     archives: path.join(root, 'temp/create-zeus-candidate/archives'),
@@ -149,7 +170,10 @@ test('core 模式校验 prepare.json 摘要并用 --expect/--record 记录扫描
   }
   assert.equal(result.manifest.artifacts.length, 1)
   const artifact = result.manifest.artifacts[0]
-  assert.equal(artifact.tarball.replaceAll(path.sep, '/'), path.relative(root, tarball).replaceAll(path.sep, '/'))
+  assert.equal(
+    artifact.tarball.replaceAll(path.sep, '/'),
+    path.relative(root, tarball).replaceAll(path.sep, '/'),
+  )
   assert.equal(artifact.sha256, sha256(fs.readFileSync(tarball)))
   assert.equal(artifact.integrity, integrity(fs.readFileSync(tarball)))
   assert.equal(
