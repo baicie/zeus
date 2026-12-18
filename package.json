@@ -1,12 +1,13 @@
 {
   "name": "root",
-  "version": "0.2.0-rc.12",
+  "version": "0.2.0-rc.13",
   "private": true,
   "packageManager": "pnpm@10.33.4",
   "type": "module",
   "scripts": {
     "check:privacy": "node scripts/privacy/check.mjs staged",
-    "test:privacy": "node --test scripts/privacy/verify-hooks.mjs",
+    "check:privacy:artifacts": "node scripts/privacy/check-artifacts.mjs",
+    "test:privacy": "node --test scripts/privacy/verify-hooks.mjs scripts/privacy/artifact-scan.test.mjs scripts/privacy/scan-release-outputs.test.mjs",
     "install:privacy": "node scripts/privacy/check.mjs install && simple-git-hooks",
     "dev": "tsx scripts/bundler/build.ts --watch",
     "debug:analyze-components": "tsx scripts/debug/analyze-components.ts",

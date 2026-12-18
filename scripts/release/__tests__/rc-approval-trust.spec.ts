@@ -1,13 +1,7 @@
 import { describe, expect, it } from 'vitest'
 
 import { collectCrossPlatformEvidence } from '../collect-cross-platform-evidence'
-import {
-  fetchApprovalRun,
-  selectArtifact,
-  selectJobEnvironment,
-  verifyAttestation,
-  type CommandRunner,
-} from '../github-trust'
+import { fetchRunSnapshot, type CommandRunner } from '../github-trust'
 import { sha } from './rc-evidence-fixtures'
 
 const CORE = 'a'.repeat(40)
@@ -143,7 +137,7 @@ describe('collectCrossPlatformEvidence', () => {
   })
 })
 
-describe('github trust metadata', () => {
+describe('fetchRunSnapshot', () => {
   const runner =
     (responses: Record<string, unknown>): CommandRunner =>
     (_file, args) => {
@@ -155,40 +149,25 @@ describe('github trust metadata', () => {
       return { status: 0, stdout: JSON.stringify(body), stderr: '' }
     }
 
-  const run = {
-    id: 300,
-    run_attempt: 1,
-    workflow_id: 99,
-    path: '.github/workflows/rc-approval.yml',
-    name: 'RC Approval',
-    event: 'workflow_dispatch',
-    status: 'completed',
-    conclusion: 'success',
-    head_sha: CORE,
-    actor: { login: 'release-owner' },
-  }
-
-  it('fetches the run, environment and both artifacts', () => {
-    const result = fetchApprovalRun({
+  it('reads the run, jobs and artifacts in one snapshot', () => {
+    const result = fetchRunSnapshot({
       repository: 'baicie/zeus',
       runId: '300',
       run: runner({
-        'api repos/baicie/zeus/actions/runs/300': run,
+        'api repos/baicie/zeus/actions/runs/300': {
+          id: 300,
+          head_sha: CORE,
+          workflow_id: 99,
+        },
         'api repos/baicie/zeus/actions/runs/300/jobs': {
-          jobs: [{ id: 1, environment: 'Release' }],
+          jobs: [{ id: 1, name: 'lint-and-check', conclusion: 'success' }],
         },
         'api repos/baicie/zeus/actions/runs/300/artifacts': {
           artifacts: [
             {
-              id: 31,
-              name: 'rc-approval',
-              digest: sha('envelope'),
-              expired: false,
-            },
-            {
               id: 30,
-              name: 'rc-approval-payload',
-              digest: sha('payload'),
+              name: 'create-zeus-candidate-ubuntu-latest',
+              digest: sha('linux'),
               expired: false,
             },
           ],
@@ -196,77 +175,33 @@ describe('github trust metadata', () => {
       }),
     })
     expect(result.errors).toEqual([])
-    expect(result.metadata?.environment).toBe('Release')
-    expect(result.metadata?.artifact?.name).toBe('rc-approval')
-    expect(result.metadata?.payloadArtifact?.name).toBe('rc-approval-payload')
+    expect(result.snapshot?.run.head_sha).toBe(CORE)
+    expect(result.snapshot?.jobs).toHaveLength(1)
+    expect(result.snapshot?.artifacts).toHaveLength(1)
   })
 
   it('fails closed when the GitHub API is unavailable', () => {
-    const result = fetchApprovalRun({
+    const result = fetchRunSnapshot({
       repository: 'baicie/zeus',
       runId: '300',
       run: runner({}),
     })
-    expect(result.metadata).toBeUndefined()
+    expect(result.snapshot).toBeUndefined()
     expect(result.errors.length).toBeGreaterThan(0)
   })
 
-  it('fails closed when no job is bound to an environment', () => {
-    const result = fetchApprovalRun({
+  it('treats missing jobs or artifacts arrays as empty', () => {
+    const result = fetchRunSnapshot({
       repository: 'baicie/zeus',
       runId: '300',
       run: runner({
-        'api repos/baicie/zeus/actions/runs/300': run,
-        'api repos/baicie/zeus/actions/runs/300/jobs': { jobs: [{ id: 1 }] },
-        'api repos/baicie/zeus/actions/runs/300/artifacts': { artifacts: [] },
+        'api repos/baicie/zeus/actions/runs/300': { id: 300 },
+        'api repos/baicie/zeus/actions/runs/300/jobs': {},
+        'api repos/baicie/zeus/actions/runs/300/artifacts': {},
       }),
     })
-    expect(result.errors).toContain(
-      'approval run has no job bound to a protected environment',
-    )
-  })
-
-  it('selects the exact artifact name and ignores lookalikes', () => {
-    expect(
-      selectArtifact(
-        [
-          { id: 1, name: 'rc-approval-evil', digest: sha('x'), expired: false },
-          { id: 2, name: 'rc-approval', digest: sha('y'), expired: false },
-        ],
-        'rc-approval',
-      )?.id,
-    ).toBe('2')
-    expect(selectArtifact([], 'rc-approval')).toBeUndefined()
-  })
-
-  it('selects the protected environment from a job', () => {
-    expect(
-      selectJobEnvironment([{ id: 1 }, { id: 2, environment: 'Release' }]),
-    ).toBe('Release')
-    expect(selectJobEnvironment([{ id: 1 }])).toBeUndefined()
-  })
-
-  it('fails attestation verification when gh exits non-zero', () => {
-    const result = verifyAttestation({
-      repository: 'baicie/zeus',
-      artifactPath: 'approval.json',
-      signerWorkflow: '.github/workflows/rc-approval.yml',
-      sourceDigest: CORE,
-      run: () => ({ status: 1, stdout: '', stderr: 'no attestation' }),
-    })
-    expect(result.verified).toBe(false)
-    expect(result.errors[0]).toContain('gh attestation verify failed')
-  })
-
-  it('treats empty attestation output as unverified', () => {
-    const result = verifyAttestation({
-      repository: 'baicie/zeus',
-      artifactPath: 'approval.json',
-      signerWorkflow: '.github/workflows/rc-approval.yml',
-      sourceDigest: CORE,
-      run: () => ({ status: 0, stdout: '[]', stderr: '' }),
-    })
-    expect(result.verified).toBe(false)
-    expect(result.errors).toContain('no attestation was returned')
+    expect(result.errors).toEqual([])
+    expect(result.snapshot?.jobs).toEqual([])
+    expect(result.snapshot?.artifacts).toEqual([])
   })
 })

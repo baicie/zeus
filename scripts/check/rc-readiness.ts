@@ -14,12 +14,7 @@ import {
   RELEASE_ENVIRONMENT_POLICY_VERSION,
 } from './release-environment-policy'
 import { validateCycloneDxSchema } from './sbom-schema'
-import {
-  validateCrossPlatformEvidence,
-  validateRcApproval,
-  type AttestationVerification,
-  type TrustedApprovalRun,
-} from '../release/rc-approval'
+import { validateCrossPlatformEvidence } from '../release/rc-approval'
 import { verifyReleaseEnvironmentEvidence } from '../release/release-environment-evidence'
 import {
   findUnexpectedReleaseWorktreeChanges,
@@ -93,12 +88,6 @@ export interface RcEvidenceDocument {
   readonly products: readonly RcEvidenceProduct[]
   readonly deployment: RcDeploymentEvidence
   readonly crossPlatform: Record<string, unknown>
-  readonly releaseApproval: Record<string, unknown>
-  readonly approvalRun: TrustedApprovalRun
-  readonly approvalAttestation: AttestationVerification
-  readonly approvalPolicy: {
-    readonly authorizedApprovers: readonly string[]
-  }
 }
 
 export interface ReleasePair {
@@ -111,7 +100,6 @@ export interface ReleasePair {
 export interface RcEvidenceStatuses {
   readonly onlineProducts: ReadinessEvidence
   readonly crossPlatform: ReadinessEvidence
-  readonly releaseApproval: ReadinessEvidence
 }
 
 /**
@@ -406,16 +394,14 @@ export function readReleaseEnvironment(
  */
 function checkReleaseEnvironment(
   probe: ReleaseEnvironmentProbe | undefined,
-  target: { readonly id: string; readonly environment: string } = {
-    id: 'release-environment',
-    environment: 'Release',
-  },
 ): ReadinessCheck {
+  const id = 'release-environment'
+  const environment = 'Release'
   if (!probe) {
     return {
-      id: target.id,
+      id,
       status: 'not_run',
-      evidence: `the ${target.environment} environment protection was not read; any claim about it is unverified`,
+      evidence: `the ${environment} environment protection was not read; any claim about it is unverified`,
     }
   }
   if (probe.state !== 'read') {
@@ -429,43 +415,26 @@ function checkReleaseEnvironment(
         ? probe.detail
         : `${probe.state}: ${probe.detail}`
     return {
-      id: target.id,
+      id,
       status: 'not_run',
-      evidence: `the ${target.environment} environment protection could not be read (${detail})`,
+      evidence: `the ${environment} environment protection could not be read (${detail})`,
     }
   }
 
-  const result = evaluateReleaseEnvironmentPolicy(
-    {
-      hasRequiredReviewers: probe.hasRequiredReviewers,
-      reviewers: probe.reviewers,
-      preventsSelfReview: probe.preventsSelfReview,
-      adminsCanBypass: probe.adminsCanBypass,
-      branchPolicy: probe.branchPolicy,
-      ...(probe.deploymentPolicies
-        ? { deploymentPolicies: probe.deploymentPolicies }
-        : {}),
-    },
-    /*
-     * The approval environment is a branch grant: it is dispatched from `main`
-     * and publishes nothing. Evaluating it against the tag grant would report
-     * a correctly configured environment as failing.
-     */
-    target.id === 'approval-environment'
-      ? {
-          grant: {
-            type: 'branch',
-            refPrefix: 'refs/heads/',
-            pattern: 'main',
-            literalPrefix: 'main',
-          },
-        }
-      : {},
-  )
+  const result = evaluateReleaseEnvironmentPolicy({
+    hasRequiredReviewers: probe.hasRequiredReviewers,
+    reviewers: probe.reviewers,
+    preventsSelfReview: probe.preventsSelfReview,
+    adminsCanBypass: probe.adminsCanBypass,
+    branchPolicy: probe.branchPolicy,
+    ...(probe.deploymentPolicies
+      ? { deploymentPolicies: probe.deploymentPolicies }
+      : {}),
+  })
 
   if (result.verdict === 'PASS') {
     return {
-      id: target.id,
+      id,
       status: 'pass',
       evidence: result.findings.map(entry => entry.detail).join('; '),
       policyVersion: result.version,
@@ -479,7 +448,7 @@ function checkReleaseEnvironment(
    */
   const blocking = result.findings.filter(entry => entry.verdict !== 'PASS')
   return {
-    id: target.id,
+    id,
     status: 'fail',
     evidence: `${blocking.map(entry => `[${entry.verdict}] ${entry.detail}`).join('; ')} (policy ${result.version})`,
     policyVersion: result.version,
@@ -507,33 +476,15 @@ export interface RcReadinessInput {
   readonly createZeus: ReadinessEvidence
   readonly onlineProducts: ReadinessEvidence
   readonly crossPlatform: ReadinessEvidence
-  readonly releaseApproval: ReadinessEvidence
   /**
-   * Whether the `Release` environment actually gates anything.
-   *
-   * `rc-approval.yml` says it "runs behind the protected `Release` environment
-   * (required reviewers)". Measured on this repository, that environment has
-   * `protection_rules: []` — no required reviewers, no branch restriction, no
-   * wait timer. Any collaborator with workflow dispatch rights can produce an
-   * approval artifact, and the binding the release then relies on is a
-   * self-certification.
+   * Whether the `Release` environment meets the release-environment policy.
    *
    * Absent means the check was not run and reports `not_run`, which is not a
-   * pass: a release whose only protection is a claim about protection has none.
+   * pass: an unread environment is not evidence of its configuration. Release
+   * authorisation itself is decided by `release-authorization.ts` from the tag,
+   * CI evidence and pairing record.
    */
   readonly releaseEnvironment?: ReleaseEnvironmentProbe
-  /**
-   * The environment that protects the approval document.
-   *
-   * Separate from `releaseEnvironment` because the approval job publishes
-   * nothing and runs from `main`; it cannot use the tag-only publish grant.
-   * Splitting the environments moved that job out of the one whose protection
-   * was being verified, so without this probe the approval runs in an
-   * environment nobody checks — and the self-approval check's stated
-   * backstop ("required reviewers bind a different identity") is then a claim
-   * about an unverified configuration.
-   */
-  readonly approvalEnvironment?: ReleaseEnvironmentProbe
 }
 
 export interface RcReadinessReport {
@@ -567,12 +518,7 @@ export function evaluateRcReadiness(
     checkEvidence('packed-consumers', input.packedConsumers),
     checkEvidence('create-zeus', input.createZeus),
     checkEvidence('cross-platform', input.crossPlatform),
-    checkEvidence('release-approval', input.releaseApproval),
     checkReleaseEnvironment(input.releaseEnvironment),
-    checkReleaseEnvironment(input.approvalEnvironment, {
-      id: 'approval-environment',
-      environment: 'RC Approval',
-    }),
     checkEvidence('online-products', input.onlineProducts),
   ]
 
@@ -638,34 +584,6 @@ export function evaluateRcEvidence(
   const crossPlatform = validateCrossPlatformEvidence(document.crossPlatform, {
     commit: currentCommit,
   })
-  const policy = isRecord(document.approvalPolicy)
-    ? document.approvalPolicy
-    : undefined
-  const approvers = Array.isArray(policy?.authorizedApprovers)
-    ? policy.authorizedApprovers.filter(
-        (entry): entry is string => typeof entry === 'string',
-      )
-    : []
-  const run = isRecord(document.approvalRun)
-    ? (document.approvalRun as unknown as TrustedApprovalRun)
-    : undefined
-  const attestation = isRecord(document.approvalAttestation)
-    ? (document.approvalAttestation as unknown as AttestationVerification)
-    : undefined
-  const approval = validateRcApproval(document.releaseApproval, {
-    coreCommit: currentCommit,
-    uiCommit,
-    version: typeof document.version === 'string' ? document.version : '',
-    evidenceDigest: crossPlatform.digest ?? '',
-    payloadDigest:
-      isRecord(document.releaseApproval) &&
-      typeof document.releaseApproval.payloadDigest === 'string'
-        ? document.releaseApproval.payloadDigest
-        : undefined,
-    run,
-    attestation,
-    authorizedApprovers: approvers,
-  })
 
   return {
     onlineProducts: evidenceResult(
@@ -684,16 +602,6 @@ export function evaluateRcEvidence(
     crossPlatform: evidenceResult(
       [...commonErrors, ...crossPlatform.errors],
       'Linux and Windows evidence is bound to the current HEAD',
-    ),
-    releaseApproval: evidenceResult(
-      [
-        ...commonErrors,
-        ...approval.errors,
-        ...(Array.isArray(policy?.authorizedApprovers)
-          ? []
-          : ['approvalPolicy.authorizedApprovers must be an array']),
-      ],
-      'release approval is bound to the current HEAD, the evidence digest and a verified artifact attestation',
     ),
   }
 }
@@ -864,7 +772,6 @@ function invalidEvidenceStatuses(reason: string): RcEvidenceStatuses {
   return {
     onlineProducts: result,
     crossPlatform: result,
-    releaseApproval: result,
   }
 }
 
@@ -876,7 +783,6 @@ function missingEvidenceStatuses(file: string): RcEvidenceStatuses {
   return {
     onlineProducts: result,
     crossPlatform: result,
-    releaseApproval: result,
   }
 }
 
@@ -1177,13 +1083,14 @@ function evidenceFile(root: string, env: NodeJS.ProcessEnv): string {
 }
 
 /**
- * The environment verdict for a release, from governance evidence when present.
+ * The environment verdict for a release, from environment evidence when present.
  *
- * The record is produced by `.github/workflows/release-governance.yml` for one
- * commit and one run. Accepting it means checking that it is about *this*
- * release: same repository and environment, the candidate's Core commit, the
- * current policy version, and recent enough that the environment may still be
- * configured that way.
+ * The governance workflow that originally produced this record was removed
+ * with the solo-maintainer v2 policy; the record is still verified when a
+ * caller supplies one, against *this* release: same repository and environment,
+ * the candidate's Core commit, the current policy version, and recent enough
+ * that the environment may still be configured that way. Without a record the
+ * live probe is used.
  *
  * A record that fails a binding produces a `unauthorized`-style state with the
  * reason, so the check reads `not_run` and the blocker names the mismatch —
@@ -1341,29 +1248,17 @@ export function readRcReadinessInput(
     createZeus,
     onlineProducts: evidenceStatuses.onlineProducts,
     crossPlatform: evidenceStatuses.crossPlatform,
-    releaseApproval: evidenceStatuses.releaseApproval,
     /*
      * Governance evidence first, live probe second.
      *
      * The probe can only run where a token with Administration (read) exists,
      * which ordinary CI does not have. A release run uses the record a
-     * dedicated governance workflow produced, verified against this candidate:
+     * governance record when one was supplied, verified against this candidate:
      * same repository, same environment, same Core commit, same policy, still
      * inside its age bound. A record that fails any binding is reported as
      * such, not silently replaced by a live read that would have worked.
      */
     releaseEnvironment: readReleaseEnvironmentFromRecord(root, commit, env),
-    /*
-     * Probed directly rather than from a record: the approval environment has
-     * no governance workflow of its own, and the point of this check is that
-     * the split moved a job out of the environment whose protection was
-     * verified.
-     */
-    approvalEnvironment: readReleaseEnvironment(
-      env,
-      execFileSync,
-      'RC Approval',
-    ),
   }
 }
 

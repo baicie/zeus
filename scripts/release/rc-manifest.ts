@@ -107,7 +107,7 @@ export interface RcManifest {
    *
    * - `code`             — a defect this repository can fix in a commit.
    * - `release-process`  — a step a maintainer performs (version cut, publish).
-   * - `environment`      — needs a deployment, a secret, or an approval.
+   * - `environment`      — needs a deployment, a secret, or repository configuration.
    * - `evidence`         — a document that has not been produced yet.
    *
    * The distinction matters because the verdict is NO_GO either way: a
@@ -405,12 +405,6 @@ function testEvidence(): TestEvidence[] {
     })
   }
   evidence.push({
-    check: 'release-approval',
-    status: 'NOT_RUN',
-    source: '.github/workflows/rc-approval.yml',
-    detail: 'maintainer-only; the workflow has no runs, so no approval exists',
-  })
-  evidence.push({
     check: 'online-products',
     status: 'NOT_RUN',
     source: 'deployment acceptance + transaction records',
@@ -673,10 +667,7 @@ function categoriseBlockers(
       categories['evidence stale']!.push(blocker)
     } else if (blocker.includes('build-info names ui')) {
       categories.environment!.push(blocker)
-    } else if (
-      blocker.startsWith('release-approval') ||
-      blocker.startsWith('product-signoff')
-    ) {
+    } else if (blocker.startsWith('product-signoff')) {
       categories['manual approval']!.push(blocker)
     } else {
       categories.unclassified!.push(blocker)

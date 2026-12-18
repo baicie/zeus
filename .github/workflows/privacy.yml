@@ -4,6 +4,11 @@ on:
   push:
   pull_request:
   workflow_dispatch:
+    inputs:
+      artifact_paths:
+        description: '本次明确存在的制品路径（空格分隔）；留空不运行制品扫描'
+        required: false
+        default: ''
 
 permissions:
   contents: read
@@ -22,7 +27,8 @@ jobs:
         with:
           node-version: '24'
           package-manager-cache: false
-      - run: node --test scripts/privacy/verify-hooks.mjs
+      - uses: pnpm/action-setup@v4
+      - run: node --test scripts/privacy/verify-hooks.mjs scripts/privacy/artifact-scan.test.mjs scripts/privacy/scan-release-outputs.test.mjs
       - name: Check introduced commits and ref names
         env:
           BASE: ${{ github.event.pull_request.base.sha || github.event.before }}
@@ -39,3 +45,20 @@ jobs:
             TIP=$(git rev-parse --verify "$TARGET")
           fi
           node scripts/privacy/check.mjs range "$TIP" "$BASE" "$TARGET"
+      - name: Check explicitly supplied artifacts
+        if: github.event_name == 'workflow_dispatch' && github.event.inputs.artifact_paths != ''
+        env:
+          ARTIFACT_PATHS: ${{ github.event.inputs.artifact_paths }}
+        run: |
+          read -r -a paths <<< "$ARTIFACT_PATHS"
+          if [ "${#paths[@]}" -eq 0 ]; then
+            echo "未提供待扫描制品路径，已中止" >&2
+            exit 1
+          fi
+          for path in "${paths[@]}"; do
+            if [ ! -e "$path" ]; then
+              echo "待扫描制品路径不存在：$path" >&2
+              exit 1
+            fi
+          done
+          node scripts/privacy/check-artifacts.mjs "${paths[@]}"

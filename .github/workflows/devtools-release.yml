@@ -91,10 +91,20 @@ jobs:
         if: startsWith(github.ref_name, 'vite-plugin@')
         run: pnpm check:vite-plugin-contract
 
+      - name: Scan release tarball and reports for privacy
+        run: node scripts/privacy/scan-release-outputs.mjs devtools "${{ github.ref_name }}"
+
       - name: Publish package
         run: pnpm standalone:publish "${{ github.ref_name }}"
         env:
           NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
+
+      # `pnpm publish` 当场重新打包；发布后校验 registry dist.integrity 与已扫描
+      # tarball 的 sha512 SRI 及扫描记录一致（残留风险：发布前未做 exact-tarball 绑定）。
+      - name: Verify published tarball matches scanned digest
+        run: >-
+          node scripts/privacy/scan-release-outputs.mjs verify-published
+          temp/privacy-release-outputs/devtools/publish-manifest.json
 
       - name: Verify npm publication
         env:

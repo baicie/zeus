@@ -1,0 +1,10 @@
+{
+  "schema": "zeus.release-pairing/v1",
+  "coreVersion": "0.2.0-rc.13",
+  "uiCommit": "6e9ad96dc6231cbbf5409fff0d6019574982fc9e",
+  "uiVersion": "0.2.0-rc.14",
+  "verifiedAt": "2026-12-18T03:01:54.202Z",
+  "firstPublish": [],
+  "note": "已核对 UI 候选提交、版本和 Core 依赖。Core 发布后，UI 更新 npm 锁文件并按最终产物验收。",
+  "uiSourceTreeSha": "90d802a5efaddbe853b6b924a9f55c9233e1dd11"
+}

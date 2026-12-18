@@ -1,11 +1,9 @@
 import { describe, expect, it } from 'vitest'
 
 import {
-  APPROVER,
   CORE,
   UI,
   VERSION,
-  approvalDocument,
   crossPlatformEvidence,
   rcEvidence,
   sha,
@@ -46,7 +44,6 @@ const ready: RcReadinessInput = {
   crossPlatform: pass(
     'Linux and Windows evidence is bound to the current HEAD',
   ),
-  releaseApproval: pass('release approval is bound to the current HEAD'),
   /*
    * A ready repository must have a protected Release environment. The fixture
    * says so explicitly: leaving it out now makes the document `not_run` for
@@ -66,21 +63,6 @@ const ready: RcReadinessInput = {
      */
     deploymentPolicies: [{ name: 'v*', type: 'tag' }],
   },
-  /*
-   * The approval job lives in its own environment now, and the split moved it
-   * out of the one whose protection was being verified. A ready repository has
-   * to show that environment is protected too, or the self-approval check's
-   * stated backstop is a claim about an unverified configuration.
-   */
-  approvalEnvironment: {
-    state: 'read',
-    hasRequiredReviewers: true,
-    reviewers: ['minato'],
-    preventsSelfReview: true,
-    adminsCanBypass: false,
-    branchPolicy: 'custom',
-    deploymentPolicies: [{ name: 'main', type: 'branch' }],
-  },
 }
 
 describe('evaluateRcReadiness', () => {
@@ -90,7 +72,31 @@ describe('evaluateRcReadiness', () => {
     expect(report.decision).toBe('READY_FOR_RELEASE_REVIEW')
     expect(report.readyForReview).toBe(true)
     expect(report.blockers).toEqual([])
-    expect(report.checks).toHaveLength(10)
+    expect(report.checks).toHaveLength(8)
+    expect(report.checks.map(entry => entry.id)).toEqual([
+      'clean-worktree',
+      'sbom',
+      'secret-scan',
+      'packed-consumers',
+      'create-zeus',
+      'cross-platform',
+      'release-environment',
+      'online-products',
+    ])
+  })
+
+  /*
+   * v2 has no approval workflow and no `RC Approval` environment. Requiring
+   * either would put a check in the report that can never pass because the
+   * artifact and environment it names do not exist.
+   */
+  it('does not require an approval artifact or RC Approval environment', () => {
+    const report = evaluateRcReadiness(ready)
+    const ids = report.checks.map(entry => entry.id)
+
+    expect(ids).not.toContain('release-approval')
+    expect(ids).not.toContain('approval-environment')
+    expect(report.decision).toBe('READY_FOR_RELEASE_REVIEW')
   })
 
   it('reports a dirty worktree and missing online evidence', () => {
@@ -111,11 +117,10 @@ describe('evaluateRcReadiness', () => {
   })
 
   /*
-   * The `Release` environment is named by `rc-approval.yml` and `release.yml`,
-   * and `rc-approval.yml`'s own comment says it runs "behind the protected
-   * `Release` environment (required reviewers)". Measured on this repository,
-   * `protection_rules` is `[]`. Naming an environment protects nothing; the
-   * protection is configuration, and it is absent.
+   * Naming an environment in a workflow protects nothing; the protection is
+   * repository configuration. The readiness check reports `not_run` when the
+   * probe could not read it and fails when what it read does not satisfy the
+   * environment policy.
    */
   it('fails when the Release environment requires no reviewer', () => {
     const report = evaluateRcReadiness({
@@ -241,7 +246,7 @@ describe('evaluateRcReadiness', () => {
 })
 
 describe('evaluateRcEvidence', () => {
-  it('accepts four HTTPS products, bound cross-platform evidence and a structured approval', () => {
+  it('accepts four HTTPS products and bound cross-platform evidence', () => {
     const statuses = evaluateRcEvidence(rcEvidence(), CORE, pair, VERSION)
 
     expect(statuses).toEqual({
@@ -253,11 +258,6 @@ describe('evaluateRcEvidence', () => {
       crossPlatform: {
         status: 'pass',
         evidence: 'Linux and Windows evidence is bound to the current HEAD',
-      },
-      releaseApproval: {
-        status: 'pass',
-        evidence:
-          'release approval is bound to the current HEAD, the evidence digest and a verified artifact attestation',
       },
     })
   })
@@ -378,178 +378,10 @@ describe('evaluateRcEvidence', () => {
       'top-level commit does not match current HEAD',
     )
     expect(statuses.crossPlatform.status).toBe('fail')
-    expect(statuses.releaseApproval.status).toBe('fail')
-  })
-
-  it('rejects an approval version that does not match the release version', () => {
-    const statuses = evaluateRcEvidence(rcEvidence(), CORE, pair, '0.2.0')
-
-    expect(statuses.releaseApproval.status).toBe('fail')
-    expect(statuses.releaseApproval.evidence).toContain(
-      `evidence version ${VERSION} does not match 0.2.0`,
-    )
-  })
-
-  it('rejects NOT_RUN and forged approver strings', () => {
-    const document = rcEvidence()
-    const approval = document.releaseApproval as Record<string, unknown>
-    for (const approver of ['NOT_RUN', 'PENDING', 'release-owner', '']) {
-      const statuses = evaluateRcEvidence(
-        {
-          ...document,
-          releaseApproval: { ...approval, approver },
-        },
-        CORE,
-        pair,
-      )
-      expect(statuses.releaseApproval.status).toBe('fail')
-      expect(statuses.releaseApproval.evidence).toContain(
-        'release approval approver must be an object',
-      )
-    }
-  })
-
-  it('rejects an approver that is not on the authorised list', () => {
-    const document = rcEvidence()
-    const approval = document.releaseApproval as Record<string, unknown>
-    const statuses = evaluateRcEvidence(
-      {
-        ...document,
-        releaseApproval: {
-          ...approval,
-          approver: { login: 'attacker', id: 7, permission: 'admin' },
-        },
-      },
-      CORE,
-      pair,
-    )
-
-    expect(statuses.releaseApproval.status).toBe('fail')
-    expect(statuses.releaseApproval.evidence).toContain(
-      'release approval approver attacker is not authorised',
-    )
-    expect(statuses.releaseApproval.evidence).toContain(
-      'approval run actor does not match the approver identity',
-    )
-  })
-
-  it('rejects an approval bound to a different Core or UI commit', () => {
-    const document = rcEvidence()
-    const approval = document.releaseApproval as Record<string, unknown>
-    for (const [field, value, message] of [
-      [
-        'coreCommit',
-        'c'.repeat(40),
-        'release approval coreCommit does not match the Core commit',
-      ],
-      [
-        'uiCommit',
-        'c'.repeat(40),
-        'release approval uiCommit does not match the UI commit',
-      ],
-    ] as const) {
-      const statuses = evaluateRcEvidence(
-        {
-          ...document,
-          releaseApproval: { ...approval, [field]: value },
-        },
-        CORE,
-        pair,
-      )
-      expect(statuses.releaseApproval.status).toBe('fail')
-      expect(statuses.releaseApproval.evidence).toContain(message)
-    }
-  })
-
-  it('rejects an approval run from another workflow, run id or environment', () => {
-    const document = rcEvidence()
-    const run = document.approvalRun as Record<string, unknown>
-    const cases: Array<[Record<string, unknown>, string]> = [
-      [
-        { ...run, workflowPath: '.github/workflows/release.yml' },
-        'approval run was not produced by the RC Approval workflow',
-      ],
-      [
-        { ...run, runId: '999' },
-        'approval run id does not match the downloaded artifact run',
-      ],
-      [
-        { ...run, environment: 'staging' },
-        'approval run is not protected by the RC Approval environment',
-      ],
-      [
-        { ...run, conclusion: 'failure' },
-        'approval run conclusion is not success',
-      ],
-      [
-        { ...run, headSha: 'd'.repeat(40) },
-        'approval run headSha does not match the Core commit',
-      ],
-    ]
-    for (const [approvalRun, message] of cases) {
-      const statuses = evaluateRcEvidence(
-        { ...document, approvalRun },
-        CORE,
-        pair,
-      )
-      expect(statuses.releaseApproval.status).toBe('fail')
-      expect(statuses.releaseApproval.evidence).toContain(message)
-    }
-  })
-
-  it('rejects a modified artifact digest and a missing attestation', () => {
-    const document = rcEvidence()
-    const run = document.approvalRun as Record<string, unknown>
-    const payloadArtifact = run.payloadArtifact as Record<string, unknown>
-    const tampered = evaluateRcEvidence(
-      {
-        ...document,
-        approvalRun: {
-          ...run,
-          payloadArtifact: { ...payloadArtifact, digest: sha('tampered') },
-        },
-      },
-      CORE,
-      pair,
-    )
-    expect(tampered.releaseApproval.status).toBe('fail')
-    expect(tampered.releaseApproval.evidence).toContain(
-      'approval payload artifact digest does not match the approval document',
-    )
-
-    const unverified = evaluateRcEvidence(
-      {
-        ...document,
-        approvalAttestation: {
-          verified: false,
-          errors: ['signature mismatch'],
-        },
-      },
-      CORE,
-      pair,
-    )
-    expect(unverified.releaseApproval.status).toBe('fail')
-    expect(unverified.releaseApproval.evidence).toContain(
-      'release approval artifact attestation did not verify',
-    )
-  })
-
-  it('rejects an approval whose evidence digest differs from the evidence', () => {
-    const document = rcEvidence()
-    const approval = document.releaseApproval as Record<string, unknown>
-    const statuses = evaluateRcEvidence(
-      {
-        ...document,
-        releaseApproval: { ...approval, evidenceDigest: sha('other-evidence') },
-      },
-      CORE,
-      pair,
-    )
-
-    expect(statuses.releaseApproval.status).toBe('fail')
-    expect(statuses.releaseApproval.evidence).toContain(
-      'release approval evidenceDigest does not match the evidence',
-    )
+    expect(Object.keys(statuses).sort()).toEqual([
+      'crossPlatform',
+      'onlineProducts',
+    ])
   })
 
   it('rejects a local Stage 2 report masquerading as online evidence', () => {
@@ -616,13 +448,13 @@ describe('evaluateRcEvidence', () => {
     }
   })
 
-  it('exposes the authorised approvers through the assembled policy', () => {
-    const document = rcEvidence() as Record<string, unknown>
-    expect(document.approvalPolicy).toEqual({
-      authorizedApprovers: [APPROVER],
-    })
-    const approval = approvalDocument()
-    expect(approval.version).toBe(VERSION)
+  it('accepts a v2 evidence document with no approval artifact', () => {
+    const document = rcEvidence()
+    expect(document).not.toHaveProperty('releaseApproval')
+    expect(document).not.toHaveProperty('approvalRun')
+    const statuses = evaluateRcEvidence(document, CORE, pair, VERSION)
+    expect(statuses.onlineProducts.status).toBe('pass')
+    expect(statuses.crossPlatform.status).toBe('pass')
     expect((document.products as unknown[]).length).toBe(
       REQUIRED_ONLINE_PRODUCTS.length,
     )

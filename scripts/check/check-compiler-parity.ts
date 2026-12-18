@@ -24,8 +24,17 @@
  *
  * Each entry is a shape this project has had a defect in or a question about:
  * the nested-hydration tree, a Show with a component branch, adjacent dynamic
- * text, and a For. A parity check over one trivial component would pass while
- * the interesting paths diverged.
+ * text, and a For. Newer entries cover Chinese text and UTF-16 columns,
+ * nested conditionals, named slots, and SSR hydration takeover. A parity
+ * check over one trivial component would pass while the interesting paths
+ * diverged.
+ *
+ * ## Source Map locations
+ *
+ * Comparing the two hosts' `map` JSON only proves they agree with each other.
+ * Fixtures with `mapProbes` additionally decode the emitted Source Map v3 and
+ * look up every generated occurrence's line/column (UTF-16 code units) to
+ * assert that it resolves to the expected original source line/column.
  *
  * ```text
  * pnpm check:compiler-parity
@@ -36,6 +45,13 @@ import { execFileSync } from 'node:child_process'
 import fs from 'node:fs'
 import { createRequire } from 'node:module'
 import path from 'node:path'
+
+import {
+  FIXTURES,
+  auditFixtureCatalog,
+  type Fixture,
+} from './compiler-parity-fixtures'
+import { verifySourceMapProbes } from './compiler-parity-sourcemap'
 
 const root = path.resolve(import.meta.dirname, '../..')
 const output = path.join(root, 'temp/compiler-parity')
@@ -87,109 +103,60 @@ function canonical(value: unknown): unknown {
   return value
 }
 
-interface Fixture {
-  readonly name: string
-  readonly purpose: string
-  readonly source: string
-  readonly target: 'dom' | 'ssr'
+function hydrationPlanKinds(plan: unknown): Set<string> | null {
+  if (!plan || typeof plan !== 'object') return null
+  const components = (plan as { components?: unknown }).components
+  if (!Array.isArray(components) || components.length === 0) return null
+  const kinds = new Set<string>()
+  for (const component of components) {
+    if (!component || typeof component !== 'object') continue
+    const nodes = (component as { nodes?: unknown }).nodes
+    if (!Array.isArray(nodes)) continue
+    for (const node of nodes) {
+      if (!node || typeof node !== 'object') continue
+      const kind = (node as { kind?: unknown }).kind
+      if (typeof kind === 'string') kinds.add(kind)
+    }
+  }
+  return kinds
 }
 
-const FIXTURES: readonly Fixture[] = [
-  {
-    name: 'nested-hydration',
-    purpose: 'the tree the nested-binding investigation used',
-    target: 'dom',
-    source: `import { Show, createSignal } from '@zeus-js/zeus'
-const signals = (() => {
-  const [label, setLabel] = createSignal('child label')
-  const [open, setOpen] = createSignal(true)
-  return { label, setLabel, open, setOpen }
-})()
-function Grandchild(props) {
-  return <em id="grandchild">{props.text}</em>
+function fixtureContractIssues(
+  result: TransformResult,
+  fixture: Fixture,
+): string[] {
+  const issues: string[] = []
+  if (
+    fixture.expectCleanDiagnostics &&
+    !(Array.isArray(result.diagnostics) && result.diagnostics.length === 0)
+  ) {
+    issues.push(
+      `diagnostics were expected to be empty, got ${JSON.stringify(result.diagnostics)}`,
+    )
+  }
+  for (const snippet of fixture.requiredCodeSnippets ?? []) {
+    if (!result.code.includes(snippet)) {
+      issues.push(`emitted code is missing ${JSON.stringify(snippet)}`)
+    }
+  }
+  const requiredKinds = fixture.requiredHydrationKinds ?? []
+  if (requiredKinds.length > 0) {
+    const kinds = hydrationPlanKinds(result.hydrationPlan)
+    if (!kinds || kinds.size === 0) {
+      issues.push(
+        `hydrationPlan is missing or has no nodes: ${JSON.stringify(result.hydrationPlan)}`,
+      )
+    } else {
+      const missing = requiredKinds.filter(kind => !kinds.has(kind))
+      if (missing.length > 0) {
+        issues.push(
+          `hydrationPlan is missing kind(s) ${missing.join(', ')}; got ${[...kinds].sort().join(', ')}`,
+        )
+      }
+    }
+  }
+  return issues
 }
-function Child(props) {
-  return (
-    <div id="child">
-      <span id="child-label">{props.label()}</span>
-      <Show when={props.open()}><Grandchild text="deep" /></Show>
-    </div>
-  )
-}
-export function App() {
-  return (
-    <section id="root">
-      <h1 id="title">parent</h1>
-      <Child label={signals.label} open={signals.open} />
-      <aside id="sibling-a">a</aside>
-    </section>
-  )
-}`,
-  },
-  {
-    name: 'show-with-component',
-    purpose: 'a component in a Show branch',
-    target: 'dom',
-    source: `import { Show, createSignal } from '@zeus-js/zeus'
-function Leaf(props) { return <em id="leaf">{props.text}</em> }
-export function App() {
-  const [open] = createSignal(true)
-  return <div id="r"><Show when={open()}><Leaf text="a" /></Show></div>
-}`,
-  },
-  {
-    name: 'adjacent-text',
-    purpose: 'two dynamic texts around a Show',
-    target: 'dom',
-    source: `import { Show, createSignal } from '@zeus-js/zeus'
-export function App() {
-  const [a] = createSignal(0)
-  const [b] = createSignal(1)
-  const [open] = createSignal(true)
-  return <div id="r"><span>{a()}</span><Show when={open()}><b>x</b></Show><span>{b()}</span></div>
-}`,
-  },
-  {
-    name: 'for-with-index',
-    purpose: 'a keyed list with an index accessor',
-    target: 'dom',
-    source: `import { For, createSignal } from '@zeus-js/zeus'
-export function App() {
-  const [items] = createSignal([1, 2, 3])
-  return <For each={items()}>{(item, index) => <li>{index()}: {item}</li>}</For>
-}`,
-  },
-  {
-    name: 'nested-hydration-ssr',
-    purpose: 'the same tree compiled for the server',
-    target: 'ssr',
-    source: `import { Show, createSignal } from '@zeus-js/zeus'
-const signals = (() => {
-  const [label, setLabel] = createSignal('child label')
-  const [open, setOpen] = createSignal(true)
-  return { label, setLabel, open, setOpen }
-})()
-function Grandchild(props) {
-  return <em id="grandchild">{props.text}</em>
-}
-function Child(props) {
-  return (
-    <div id="child">
-      <span id="child-label">{props.label()}</span>
-      <Show when={props.open()}><Grandchild text="deep" /></Show>
-    </div>
-  )
-}
-export function App() {
-  return (
-    <section id="root">
-      <h1 id="title">parent</h1>
-      <Child label={signals.label} open={signals.open} />
-    </section>
-  )
-}`,
-  },
-]
 
 const wasm = await loadWasm()
 fs.mkdirSync(output, { recursive: true })
@@ -199,8 +166,33 @@ interface Row {
   readonly check: string
   readonly status: 'passed' | 'failed'
   readonly detail?: string
+  readonly evidence?: string
 }
 const rows: Row[] = []
+
+const record = (
+  fixture: string,
+  check: string,
+  equal: boolean,
+  detail?: string,
+  evidence?: string,
+): void => {
+  rows.push({
+    fixture,
+    check,
+    status: equal ? 'passed' : 'failed',
+    detail,
+    evidence,
+  })
+}
+
+const catalogIssues = auditFixtureCatalog(FIXTURES)
+record(
+  '<catalog>',
+  'fixtureCatalog',
+  catalogIssues.length === 0,
+  catalogIssues.length === 0 ? undefined : catalogIssues.join('; '),
+)
 
 for (const fixture of FIXTURES) {
   const options = {
@@ -219,16 +211,8 @@ for (const fixture of FIXTURES) {
   const fromNative = (await native.transformModule(options)) as TransformResult
   const fromWasm = (await wasm.transformModule(options)) as TransformResult
 
-  const record = (check: string, equal: boolean, detail?: string): void => {
-    rows.push({
-      fixture: fixture.name,
-      check,
-      status: equal ? 'passed' : 'failed',
-      detail,
-    })
-  }
-
   record(
+    fixture.name,
     'code',
     fromNative.code === fromWasm.code,
     fromNative.code === fromWasm.code
@@ -242,6 +226,7 @@ for (const fixture of FIXTURES) {
     JSON.stringify(canonical(fromNative.hydrationPlan)) ===
     JSON.stringify(canonical(fromWasm.hydrationPlan))
   record(
+    fixture.name,
     'hydrationPlan',
     planEqual,
     planEqual
@@ -252,20 +237,76 @@ for (const fixture of FIXTURES) {
     JSON.stringify(canonical(fromNative.diagnostics)) ===
     JSON.stringify(canonical(fromWasm.diagnostics))
   record(
+    fixture.name,
     'diagnostics',
     diagnosticsEqual,
     diagnosticsEqual ? undefined : 'the diagnostics differ as JSON values',
   )
+  const nativeHasMap = fromNative.map != null
+  const wasmHasMap = fromWasm.map != null
   const mapEqual =
+    nativeHasMap &&
+    wasmHasMap &&
     JSON.stringify(canonical(fromNative.map)) ===
-    JSON.stringify(canonical(fromWasm.map))
+      JSON.stringify(canonical(fromWasm.map))
   record(
+    fixture.name,
     'sourceMap',
     mapEqual,
     mapEqual
       ? undefined
-      : 'the source maps differ as JSON values, not just in key order',
+      : !nativeHasMap || !wasmHasMap
+        ? `source map missing (native: ${nativeHasMap}, wasm: ${wasmHasMap})`
+        : 'the source maps differ as JSON values, not just in key order',
   )
+
+  const contractIssues = [
+    ...fixtureContractIssues(fromNative, fixture).map(
+      issue => `native: ${issue}`,
+    ),
+    ...fixtureContractIssues(fromWasm, fixture).map(issue => `wasm: ${issue}`),
+  ]
+  record(
+    fixture.name,
+    'fixtureContract',
+    contractIssues.length === 0,
+    contractIssues.length === 0 ? undefined : contractIssues.join('; '),
+  )
+
+  const probes = fixture.mapProbes ?? []
+  if (probes.length > 0) {
+    const probeFailures: string[] = []
+    const probeEvidence: string[] = []
+    for (const [host, result] of [
+      ['native', fromNative],
+      ['wasm', fromWasm],
+    ] as const) {
+      try {
+        const verification = verifySourceMapProbes(
+          result.map,
+          result.code,
+          fixture.source,
+          probes,
+        )
+        if (verification.ok) {
+          probeEvidence.push(`${host}: ${verification.detail}`)
+        } else {
+          probeFailures.push(`${host}: ${verification.detail}`)
+        }
+      } catch (error) {
+        probeFailures.push(
+          `${host}: ${error instanceof Error ? error.message : String(error)}`,
+        )
+      }
+    }
+    record(
+      fixture.name,
+      'sourceMapLookup',
+      probeFailures.length === 0,
+      probeFailures.length === 0 ? undefined : probeFailures.join('; '),
+      probeFailures.length === 0 ? probeEvidence.join(' | ') : undefined,
+    )
+  }
 }
 
 for (const row of rows) {
@@ -273,6 +314,7 @@ for (const row of rows) {
     `  ${row.status === 'passed' ? 'ok  ' : 'FAIL'} ${row.fixture}: ${row.check}`,
   )
   if (row.detail) console.log(`       ${row.detail}`)
+  if (row.evidence) console.log(`       ${row.evidence}`)
 }
 
 const failures = rows.filter(row => row.status !== 'passed')
@@ -290,11 +332,19 @@ fs.writeFileSync(
       note:
         'Plans, diagnostics and maps are compared as sorted JSON values: key ' +
         'order is not part of a JSON value, and the two hosts marshal the same ' +
-        'struct in different field orders.',
+        'struct in different field orders. Fixtures with mapProbes additionally ' +
+        'decode mappings and look up generated line/column (UTF-16 code units) ' +
+        'against the expected source line/column.',
       fixtures: FIXTURES.map(entry => ({
         name: entry.name,
         purpose: entry.purpose,
         target: entry.target,
+        categories: [...entry.categories],
+        mapProbes:
+          entry.mapProbes?.map(probe => ({
+            generated: probe.generated,
+            original: probe.original,
+          })) ?? [],
       })),
       rows,
       passed: failures.length === 0,

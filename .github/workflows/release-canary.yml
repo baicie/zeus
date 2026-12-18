@@ -154,6 +154,17 @@ jobs:
       - name: Verify main publish head
         run: pnpm release:verify:main-head
 
+      # `release:canary` 内部先 precheck/构建再发布，没有独立的外部钩子。
+      # 先以 --dry-run-only 产出真实构建与报告供隐私扫描，确认通过后再执行发布。
+      # 残留风险：--dry-run-only 结束时恢复版本改写，扫描打包的是当前 base 版本树
+      # （含 prepack 产物）；`pnpm release:canary` 会在内部改写为 Canary 版本后重新
+      # 打包发布，因此 Canary 不宣称 registry 摘要绑定。
+      - name: Build and precheck canary outputs for the privacy scan
+        run: pnpm release:canary --dry-run-only
+
+      - name: Scan canary release outputs for privacy
+        run: node scripts/privacy/scan-release-outputs.mjs canary
+
       - name: Publish canary
         run: pnpm release:canary
         env:
@@ -278,6 +289,9 @@ jobs:
 
       - name: Canary dry run
         run: pnpm release:canary --dry-run-only
+
+      - name: Scan canary release outputs for privacy
+        run: node scripts/privacy/scan-release-outputs.mjs canary
 
       - name: Preserve canary readiness report
         if: always()

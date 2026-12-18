@@ -189,6 +189,9 @@ jobs:
           UI_COMMIT: ${{ steps.pairing.outputs.ui-commit }}
           UI_VERSION: ${{ steps.pairing.outputs.ui-version }}
 
+      - name: Scan UI pairing report for privacy
+        run: node scripts/privacy/scan-release-outputs.mjs reports temp/release/ui-pairing.json
+
       - name: Preserve UI pairing evidence
         uses: actions/upload-artifact@v4
         with:
@@ -240,6 +243,9 @@ jobs:
           --pairing-record "meta/release/pairing/v${{ steps.release-version.outputs.version }}.json"
           --out temp/release/release-authorization.json
 
+      - name: Scan release authorisation report for privacy
+        run: node scripts/privacy/scan-release-outputs.mjs reports temp/release/release-authorization.json
+
       - name: Preserve the authorisation record
         if: always()
         uses: actions/upload-artifact@v4
@@ -256,7 +262,7 @@ jobs:
       # be the waiver this design refuses to add.
       - name: Prepare Core candidate tarballs and UI overrides
         if: steps.pairing.outputs.bootstrap != 'true'
-        run: pnpm check:create-zeus-candidate:prepare --ui-root temp/zeus-ui
+        run: pnpm check:create-zeus-candidate:prepare --ui-root temp/zeus-ui --archives temp/create-zeus-candidate/archives
 
       - name: Install paired UI dependencies with Core candidates
         if: steps.pairing.outputs.bootstrap != 'true'
@@ -272,6 +278,10 @@ jobs:
         if: steps.pairing.outputs.bootstrap != 'true'
         run: pnpm check:create-zeus-candidate --ui-root temp/zeus-ui --candidates temp/create-zeus-candidate/candidates.json --require-pin-match
 
+      - name: Scan candidate tarballs and release reports for privacy
+        if: steps.pairing.outputs.bootstrap != 'true'
+        run: node scripts/privacy/scan-release-outputs.mjs core
+
       - name: Preserve create-zeus candidate report
         if: always() && steps.pairing.outputs.bootstrap != 'true'
         uses: actions/upload-artifact@v4
@@ -284,6 +294,10 @@ jobs:
 
       # Build output is produced by release:precheck step above.
       # --skipBuild is safe here as long as precheck always runs first.
+      - name: Scan release reports for privacy
+        if: steps.pairing.outputs.bootstrap == 'true'
+        run: node scripts/privacy/scan-release-outputs.mjs core-bootstrap
+
       - name: Build and publish
         run: >-
           pnpm release --publishOnly "${{ steps.release-version.outputs.version }}"
@@ -291,6 +305,13 @@ jobs:
           --skipBuild
         env:
           NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
+
+      # `pnpm publish` 逐包当场重新打包，发送的不是已扫描文件本身；这里在发布后
+      # 校验 registry dist.integrity 与已扫描 tarball 的 sha512 SRI 及扫描记录
+      # sha256 一致，不一致即失败，但无法阻止已发生的发布（残留风险：未实现发布前
+      # exact-tarball 绑定，受现有 release 校验/重试/顺序契约约束）。
+      - name: Verify published tarballs match scanned digests
+        run: node scripts/privacy/scan-release-outputs.mjs verify-published
 
       - name: Verify npm publication
         run: pnpm release:verify:published --version "${{ steps.release-version.outputs.version }}"

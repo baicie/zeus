@@ -692,7 +692,10 @@ pnpm check:create-zeus-registry --browsers chromium,firefox,webkit
 
 **就绪报告。** CI 单独运行 `check:rc-readiness` 作为信息报告。它读取
 `temp/release/rc-evidence.json`（可用 `ZEUS_RC_EVIDENCE_FILE` 指定其他路径）。
-`zeus.rc-evidence/v4` 包含 Core 和 UI 提交、部署、跨平台与审批证据。
+`zeus.rc-evidence/v4` 包含 Core 和 UI 提交、部署与跨平台证据；`zeus.release-policy/v2`
+不再要求 `rc-approval.yml` 产出的审批文档，也不再探测 `RC Approval` 环境。正式发布
+授权由 `authorize-release.ts` 依据 tag、CI 证据与配对记录生成
+`temp/release/release-authorization.json`。
 缺失证据显示为 `not_run`，格式错误或过期证据显示为 `fail`。
 
 **部署验收不在本仓库。** 产品部署（Admin、AI Workbench、AI Host、Playground）
@@ -746,7 +749,7 @@ Windows/Linux 产品验收或正式发布审批。
 
 `Release Canary` workflow 的 `push` 只运行 `--dry-run-only`，不会调用 npm publish、
 dist-tag、promotion 或下游 dispatch。真实 Canary 发布改为手动
-`workflow_dispatch` 且 `mode=publish`，仍需 `Canary` environment 审批。
+`workflow_dispatch` 且 `mode=publish`，仍需使用 `Canary` environment。
 
 ### 6.3 CI 门禁（PR 合并前）
 

@@ -1,6 +1,6 @@
 {
   "name": "create-zeus",
-  "version": "0.1.6",
+  "version": "0.1.7",
   "description": "Create a Zeus app",
   "type": "module",
   "bin": {
