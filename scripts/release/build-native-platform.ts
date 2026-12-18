@@ -72,6 +72,28 @@ fs.rmSync(outputDir, { recursive: true, force: true })
 fs.mkdirSync(outputDir, { recursive: true })
 
 const pnpm = process.platform === 'win32' ? 'pnpm.cmd' : 'pnpm'
+
+/*
+ * Strip build-machine home, Cargo registry and toolchain paths from native
+ * binaries. Otherwise a CI-built `.node` embeds a runner home path and the
+ * release privacy gate (correctly) refuses to upload it.
+ */
+const remapRoots = new Set<string>()
+for (const value of [
+  root,
+  process.env.HOME,
+  process.env.USERPROFILE,
+  process.env.CARGO_HOME,
+  process.env.RUSTUP_HOME,
+]) {
+  if (value) remapRoots.add(path.resolve(value))
+}
+const remapFlags = Array.from(remapRoots).map(
+  dir => `--remap-path-prefix=${dir}=/zeus-build`,
+)
+const existingRustflags = process.env.RUSTFLAGS?.trim()
+const rustflags = [existingRustflags, ...remapFlags].filter(Boolean).join(' ')
+
 execFileSync(
   pnpm,
   [
@@ -94,6 +116,7 @@ execFileSync(
     cwd: nativeRoot,
     stdio: 'inherit',
     shell: process.platform === 'win32',
+    env: { ...process.env, RUSTFLAGS: rustflags },
   },
 )
 
