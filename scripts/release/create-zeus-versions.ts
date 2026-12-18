@@ -28,7 +28,7 @@ const VITE_PLUGIN = path.join(
  * An explicit UI version, pairing record or contract takes precedence.
  */
 const PENDING_UI_VERSIONS: Readonly<Record<string, string>> = {
-  '0.2.0-rc.13': '0.2.0-rc.14',
+  '0.2.0-rc.14': '0.2.0-rc.15',
 }
 
 export interface CreateZeusVersionOptions {
