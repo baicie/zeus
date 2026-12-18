@@ -77,12 +77,19 @@ const entries = candidateNames.map(name => {
   return packCandidate(workspacePackage.directory, name)
 })
 
+function portablePath(file: string): string {
+  return path.relative(root, path.resolve(file)).split(path.sep).join('/')
+}
+
 const candidates = {
   schema: 'zeus.create-zeus-candidate-archives/v1',
   sourceCommit,
   coreVersion,
   vitePluginVersion: packages.get('@zeus-js/vite-plugin')!.version,
-  packages: entries,
+  packages: entries.map(entry => ({
+    ...entry,
+    file: portablePath(entry.file),
+  })),
 }
 fs.writeFileSync(
   path.join(output, 'candidates.json'),
@@ -118,7 +125,7 @@ fs.writeFileSync(
       coreVersion,
       platform: process.platform,
       arch: process.arch,
-      archives,
+      archives: portablePath(archives),
       uiOverridesWritten,
       packages: entries.map(entry => ({
         name: entry.name,

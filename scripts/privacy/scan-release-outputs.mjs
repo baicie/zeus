@@ -279,9 +279,12 @@ export function planCore(root) {
       ? path.resolve(root, entry.file)
       : path.resolve(archivesAbs, entry.file)
     normalizeRel(root, absPrepare, `候选 tarball ${entry.name} `)
+    const rootRelativeCandidate = path.resolve(root, candidate.file)
     const absCandidates = path.isAbsolute(candidate.file)
       ? path.resolve(root, candidate.file)
-      : path.resolve(archivesAbs, candidate.file)
+      : fs.existsSync(rootRelativeCandidate)
+        ? rootRelativeCandidate
+        : path.resolve(archivesAbs, candidate.file)
     requireFile(
       root,
       normalizeRel(

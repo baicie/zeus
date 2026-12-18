@@ -20,17 +20,6 @@ const VITE_PLUGIN = path.join(
   'package.json',
 )
 
-/**
- * Core RC -> UI RC for the scaffold pin when the UI candidate uses the next
- * RC number on the same line and this repository has no pairing record or
- * matching `create-zeus-ui.json` contract yet. This is a version pin only: it
- * names no commit or source tree and never stands in for pairing evidence.
- * An explicit UI version, pairing record or contract takes precedence.
- */
-const PENDING_UI_VERSIONS: Readonly<Record<string, string>> = {
-  '0.2.0-rc.14': '0.2.0-rc.15',
-}
-
 export interface CreateZeusVersionOptions {
   readonly root: string
   readonly coreVersion: string
@@ -88,10 +77,11 @@ export function readCreateZeusUiPair(
 }
 
 export function createZeusUiVersion(options: CreateZeusVersionOptions): string {
+  // Explicit version first, then a matching contract or pairing record.
+  // Without either, the scaffold follows the Core version.
   const version =
     options.uiVersion ??
     readCreateZeusUiPair(options.root, options.coreVersion)?.uiVersion ??
-    PENDING_UI_VERSIONS[options.coreVersion] ??
     options.coreVersion
   if (semver.valid(version) !== version) {
     throw new Error(`Expected an exact create-zeus UI version, got ${version}`)

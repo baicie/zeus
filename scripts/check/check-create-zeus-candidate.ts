@@ -537,7 +537,12 @@ try {
          * guess — so the source is recorded.
          */
         coreSource: options.coreFromRegistry ? 'registry' : 'workspace',
-        ...(uiRoot ? { uiRoot, uiVersion: candidateUiVersion } : {}),
+        ...(uiRoot
+          ? {
+              uiRoot: path.relative(root, uiRoot).split(path.sep).join('/'),
+              uiVersion: candidateUiVersion,
+            }
+          : {}),
         candidatePackages: candidateCounts,
         templates: templateResults,
         passed,
