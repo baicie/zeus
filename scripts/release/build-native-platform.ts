@@ -134,6 +134,20 @@ const destination = path.join(
   `zeus-compiler-native.${platformName}.node`,
 )
 fs.copyFileSync(path.join(outputDir, binaries[0]), destination)
+
+/*
+ * Mach-O records the absolute path of the linked cdylib as its install name.
+ * `--remap-path-prefix` does not rewrite this linker metadata, so normalize
+ * it after copying or the release privacy scan will refuse the package.
+ */
+if (target.endsWith('-apple-darwin')) {
+  execFileSync(
+    'install_name_tool',
+    ['-id', '@rpath/zeus-compiler-native.node', destination],
+    { stdio: 'inherit' },
+  )
+}
+
 console.log(`[native] ${target} -> ${path.relative(root, destination)}`)
 
 function readOption(name: string): string | undefined {
